@@ -270,6 +270,122 @@ where
     assert_eq!(source.evaluate(&extracted).unwrap(), bf_value);
 }
 
+type DecisionMis = crate::models::decision::Decision<
+    crate::models::graph::MaximumIndependentSet<crate::topology::SimpleGraph, crate::types::One>,
+>;
+
+/// Every independent set of exactly the bound's size.
+///
+/// Runs of consecutive pairwise adjacent vertices form a clique cover, which prunes
+/// the search on graphs built from numbered groups of alternatives.
+fn independent_sets_at_bound(target: &DecisionMis) -> Vec<Vec<bool>> {
+    use crate::topology::Graph;
+
+    let graph = target.inner().graph();
+    let n = graph.num_vertices();
+    let mut adjacent = vec![vec![false; n]; n];
+    for (u, v) in graph.edges() {
+        adjacent[u][v] = true;
+        adjacent[v][u] = true;
+    }
+    let mut cliques: Vec<std::ops::Range<usize>> = Vec::new();
+    for vertex in 0..n {
+        match cliques.last_mut() {
+            Some(clique) if clique.clone().all(|other| graph.has_edge(other, vertex)) => {
+                clique.end += 1;
+            }
+            _ => cliques.push(vertex..vertex + 1),
+        }
+    }
+    let bound = usize::try_from(*target.bound()).unwrap();
+    let mut partial = vec![Vec::<usize>::new()];
+    for (index, clique) in cliques.iter().enumerate() {
+        let remaining = cliques.len() - index - 1;
+        partial = partial
+            .into_iter()
+            .flat_map(|chosen| {
+                let extended: Vec<_> = clique
+                    .clone()
+                    .filter(|&vertex| chosen.iter().all(|&other| !adjacent[other][vertex]))
+                    .map(|vertex| [chosen.as_slice(), &[vertex]].concat())
+                    .collect();
+                extended.into_iter().chain([chosen])
+            })
+            .filter(|chosen| chosen.len() <= bound && chosen.len() + remaining >= bound)
+            .collect();
+    }
+    partial
+        .into_iter()
+        .filter(|chosen| chosen.len() == bound)
+        .map(|chosen| {
+            let mut solution = vec![false; n];
+            chosen
+                .into_iter()
+                .for_each(|vertex| solution[vertex] = true);
+            solution
+        })
+        .collect()
+}
+
+/// Check that every certifying independent set decodes to a source solution, that one
+/// exists exactly when the source is feasible, that the size bounds hold, and that
+/// other targets are rejected. Returns whether the source is a YES instance.
+pub(crate) fn assert_certificates_decode_to_source_solutions<S>(source: &S) -> bool
+where
+    S: Problem<Value = crate::types::Or>
+        + crate::rules::ReduceTo<DecisionMis>
+        + crate::solvers::BruteForceProblem
+        + std::fmt::Debug
+        + 'static,
+    S::Solution: Eq + std::hash::Hash + std::fmt::Debug + 'static,
+{
+    let reduction = source.reduce_to().unwrap();
+    assert_parameter_predictions(source, &reduction);
+    let target = reduction.target_problem();
+    let certificates = independent_sets_at_bound(target);
+    let expected: HashSet<S::Solution> = BruteForce::new()
+        .find_all_witnesses(source)
+        .unwrap()
+        .into_iter()
+        .collect();
+    assert_eq!(certificates.is_empty(), expected.is_empty(), "{source:?}");
+    for certificate in &certificates {
+        let extracted = reduction.extract_solution(certificate).unwrap();
+        assert!(expected.contains(&extracted), "{source:?}: {extracted:?}");
+    }
+
+    let n = target.num_vertices();
+    assert!(reduction.extract_solution(&vec![false; n + 1]).is_err());
+    if *target.bound() > 0 {
+        assert!(reduction.extract_solution(&vec![false; n]).is_err());
+    }
+    if target.num_edges() > 0 {
+        assert!(reduction.extract_solution(&vec![true; n]).is_err());
+    }
+    !expected.is_empty()
+}
+
+/// The most vertices live at once in index order, where a vertex is live from its own
+/// step until the step of its last neighbor.
+pub(crate) fn max_live_vertices(target: &DecisionMis) -> usize {
+    use crate::topology::Graph;
+
+    let mut last_step: Vec<usize> = (0..target.num_vertices()).collect();
+    for (u, v) in target.inner().graph().edges() {
+        last_step[u] = last_step[u].max(v);
+        last_step[v] = last_step[v].max(u);
+    }
+    (0..last_step.len())
+        .map(|step| {
+            last_step[..=step]
+                .iter()
+                .filter(|&&last| last >= step)
+                .count()
+        })
+        .max()
+        .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

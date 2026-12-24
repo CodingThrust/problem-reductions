@@ -13194,6 +13194,138 @@ These constructions use the checked sparse penalty and extraction contracts abov
   _Representation and size._ The implementation checks that $m$ fits the exact target score type. Every feasible independent set has size at most $m$, so all partial sums of its unit weights also fit. Repeated literals remain distinct vertices. Complementary occurrences within a clause may add a duplicate edge; this does not affect feasibility. With $L = sum_j k_j$, the stored edge count is at most $2 binom(L, 2) <= L^2$, and the vertex count is exactly $L$.
 ]
 
+#let m2s_mis = load-example("Maximum2Satisfiability", "MaximumIndependentSet")
+#let m2s_mis_sol = m2s_mis.solutions.at(0)
+#reduction-rule("Maximum2Satisfiability", "MaximumIndependentSet",
+  example: true,
+  example-caption: [$m = #m2s_mis.source.instance.clauses.len()$ clauses on $n = #m2s_mis.source.instance.num_vars$ variables],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(m2s_mis) + " -o max2sat.json",
+      "pred reduce max2sat.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate max2sat.json --config " + cli-config(m2s_mis_sol.source_config),
+    )
+
+    *Step 1 -- Vertices.* The #m2s_mis.source.instance.clauses.len() clauses are all sign patterns on two variables, giving #graph-num-vertices(m2s_mis.target.instance) literal vertices and #graph-num-edges(m2s_mis.target.instance) edges.
+
+    *Step 2 -- Verify the witness.* The target witness selects #m2s_mis_sol.target_config.filter(x => x).len() vertices and decodes to $(#fmt-values(m2s_mis_sol.source_config))$. Every assignment violates exactly one of these clauses, so three satisfied clauses are optimal #sym.checkmark.
+  ],
+)[
+  Each clause contributes its two literal occurrences as a pair of adjacent vertices, and complementary occurrences are adjacent. The largest consistent choice of at most one literal per clause has as many literals as clauses that can be satisfied together.
+][
+  _Construction._ For clauses $C_1, dots, C_m$ in order, create one vertex for each of the two literal occurrences of $C_j$ and join them. Also join every two occurrences whose literals are complementary. Repeated literals and tautologies are ordinary occurrences. Call the graph $H$.
+
+  _Correctness._ ($arrow.r.double$) Given an assignment satisfying $k$ clauses, choose one true literal occurrence in each. No two chosen literals are complementary and no two lie in one clause, so $alpha(H) >= k$. ($arrow.l.double$) Given an independent set of size $k$ in $H$, its literals contain no complementary pair, so some assignment makes all of them true. They lie in $k$ different clauses, all of which are satisfied. Therefore the source optimum equals $alpha(H)$, and the value map is the identity.
+
+  _Solution extraction._ Make each chosen literal true and set the remaining variables to false. At least as many clauses are satisfied as vertices were chosen, so a maximum independent set gives an optimal assignment.
+
+  _Size._ There are exactly $2m$ vertices. If $p$ occurrences are positive, at most $p(2m - p) <= m^2$ pairs are complementary, so there are at most $m^2 + m$ edges.
+]
+
+#let kc_mis = load-example("KColoring", "DecisionMaximumIndependentSet")
+#let kc_mis_sol = kc_mis.solutions.at(0)
+#reduction-rule("KColoring", "DecisionMaximumIndependentSet",
+  example: true,
+  example-caption: [$n = #graph-num-vertices(kc_mis.source.instance)$ vertices and $k = #kc_mis.source.instance.num_colors$ colors],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(kc_mis) + " -o kcoloring.json",
+      "pred reduce kcoloring.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate kcoloring.json --config " + cli-config(kc_mis_sol.source_config),
+    )
+
+    *Step 1 -- Graph.* Each of the #graph-num-vertices(kc_mis.source.instance) vertices of the cycle has #kc_mis.source.instance.num_colors color choices, giving #graph-num-vertices(kc_mis.target.instance.inner) vertices and #graph-num-edges(kc_mis.target.instance.inner) edges. The bound is #kc_mis.target.instance.bound.
+
+    *Step 2 -- Verify the witness.* The target witness selects #kc_mis_sol.target_config.filter(x => x).len() vertices and decodes to the coloring $(#fmt-values(kc_mis_sol.source_config))$, whose colors alternate around the cycle #sym.checkmark.
+  ],
+)[
+  Each vertex becomes a clique with one vertex per color, and equal colors are adjacent across every edge. A proper coloring is an independent set meeting all $n$ cliques. This applies to the variant with a runtime number of colors.
+][
+  _Construction._ Let $G = (V, E)$ with $n = |V|$, and let $k' = min(k, n)$. For every source vertex $v$ create the clique $(v, 0), dots, (v, k'-1)$. For every edge ${u, v}$ and color $c < k'$, join $(u, c)$ to $(v, c)$. The bound is $n$.
+
+  _Correctness._ A coloring uses at most $n$ different colors, and renaming colors preserves properness, so $G$ has a proper $k$-coloring if and only if it has a proper $k'$-coloring. ($arrow.r.double$) A proper $k'$-coloring $f$ selects the $n$ vertices $(v, f(v))$, and no edge joins two of them. ($arrow.l.double$) An independent set of size $n$ contains exactly one vertex of each of the $n$ cliques, so it assigns one color to each source vertex, and adjacent source vertices receive different colors. For $k = 0$ and $n > 0$ the graph is empty and the bound is unattainable; for $n = 0$ the bound is $0$.
+
+  _Solution extraction._ Require an independent set of size $n$ and return the chosen color of each vertex.
+
+  _Size._ There are $n k'$ vertices and $n k'(k'-1) \/ 2 + |E| k' <= n k^2 \/ 2 + |E| k$ edges.
+]
+
+#let ss_mis = load-example("SubsetSum", "DecisionMaximumIndependentSet")
+#let ss_mis_sol = ss_mis.solutions.at(0)
+#reduction-rule("SubsetSum", "DecisionMaximumIndependentSet",
+  example: true,
+  example-caption: [$n = #subsetsum-num-elements(ss_mis.source.instance)$ elements and target $T = #ss_mis.source.instance.target$],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(ss_mis) + " -o subsetsum.json",
+      "pred reduce subsetsum.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate subsetsum.json --config " + cli-config(ss_mis_sol.source_config),
+    )
+
+    *Step 1 -- Graph.* Sizes $(#fmt-values(ss_mis.source.instance.sizes))$ and target $T = #ss_mis.source.instance.target$ need $B = #(ss_mis.target.instance.bound / subsetsum-num-elements(ss_mis.source.instance))$ bits, so there are $n B = #ss_mis.target.instance.bound$ adder cells. They contribute #graph-num-vertices(ss_mis.target.instance.inner) vertices and #graph-num-edges(ss_mis.target.instance.inner) edges, and the bound is #ss_mis.target.instance.bound.
+
+    *Step 2 -- Verify the witness.* The target witness selects #ss_mis_sol.target_config.filter(x => x).len() vertices, one per cell, and decodes to $(#fmt-values(ss_mis_sol.source_config))$, whose selected sizes sum to $T$ #sym.checkmark.
+  ],
+)[
+  A grid of full adders accumulates the selected sizes, one row per element and one column per bit. Each cell is a clique over the legal rows of the adder table, and vertices of neighboring cells are adjacent when a shared wire disagrees @een2006. With $B$ bits both target sizes are $O(n B)$.
+][
+  _Construction._ Let $a_1, dots, a_n$ be the sizes and $T$ the target, and let $B >= 1$ be the least width with $T < 2^B$ and $a_i < 2^B$ for all $i$. Let $a_(i,j)$ be bit $j$ of $a_i$, least significant first. Cell $(i, j)$ is a clique whose vertices are the tuples $(s, x, c, s', c') in {0,1}^5$ with
+  $ s + a_(i,j) x + c = s' + 2 c'. $
+  Here $s$ and $s'$ are the incoming and outgoing partial-sum bits, $x$ is the selection of element $i$, and $c$ and $c'$ are the incoming and outgoing carries. Keep only tuples with $s = 0$ in the first row, $c = 0$ in the first column, $c' = 0$ in the last column, and $s'$ equal to bit $j$ of $T$ in the last row. Order the cells row by row. Join vertices of $(i, j)$ and $(i, j+1)$ when their $x$ differ or the carry $c'$ of the first differs from $c$ of the second. Join vertices of $(i, j)$ and $(i+1, j)$ when $s'$ of the first differs from $s$ of the second. The bound is $n B$. If $n = 0$, the graph is empty and the bound is $0$ when $T = 0$ and $1$ otherwise.
+
+  _Correctness._ ($arrow.r.double$) Let $x$ select a subset with sum $T$. The sizes are nonnegative, so every prefix sum is at most $T < 2^B$. Adding the elements in order by ripple-carry addition therefore never carries out of the last column. The bits of this computation give one legal tuple in every cell, and all shared wires agree, so these $n B$ vertices are independent. ($arrow.l.double$) An independent set of size $n B$ contains exactly one vertex of each cell, and all shared wires agree. It therefore has one value $x_i$ in each row. Weighting the equations of row $i$ by $2^j$ and summing cancels the inner carries, and the outer carries are zero, so the partial sum grows by exactly $a_i x_i$. The first partial sum is $0$ and the last is $T$, hence $sum_i a_i x_i = T$.
+
+  _Solution extraction._ Require an independent set reaching the bound and return $x$ from the chosen tuple of cell $(i, 0)$ for each $i$.
+
+  _Size._ Three input bits determine a tuple, so a cell has at most $8$ vertices and $28$ internal edges, and each of its at most two later neighbors adds at most $64$ edges. This gives at most $8 n B$ vertices and $156 n B$ edges.
+
+  _Numbering._ The library numbers the vertices cell by cell in this order. Call a vertex live from its own step until the step of its last neighbor. While cell $(i, j)$ is processed, a live vertex lies in cells $(i, 0), dots, (i, j)$ or $(i-1, j), dots, (i-1, B-1)$: all other earlier cells have had every neighbor processed. These are at most $B + 1$ cells, so at most $8(B + 1)$ vertices are live. Passed to the #link(<thm:MaximumIndependentSet-to-KingsSubgraph>)[King's subgraph mapping], this order gives at most $(32 B + 38)(32 n B + 2)$ grid sites. The registered rule chooses its own order, so this bound is not registered.
+]
+
+#let sq_mis = load-example("SquareTiling", "DecisionMaximumIndependentSet")
+#let sq_mis_sol = sq_mis.solutions.at(0)
+#reduction-rule("SquareTiling", "DecisionMaximumIndependentSet",
+  example: true,
+  example-caption: [$#sq_mis.source.instance.grid_size times #sq_mis.source.instance.grid_size$ board and $t = #sq_mis.source.instance.tiles.len()$ tile types],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(sq_mis) + " -o squaretiling.json",
+      "pred reduce squaretiling.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate squaretiling.json --config " + cli-config(sq_mis_sol.source_config),
+    )
+
+    *Step 1 -- Graph.* Each of the #calc.pow(sq_mis.source.instance.grid_size, 2) cells has #sq_mis.source.instance.tiles.len() tile types, giving #graph-num-vertices(sq_mis.target.instance.inner) vertices and #graph-num-edges(sq_mis.target.instance.inner) edges. Either tile matches only the other one on every side.
+
+    *Step 2 -- Verify the witness.* The target witness selects #sq_mis_sol.target_config.filter(x => x).len() vertices, one per cell, and decodes to the tile indices $(#fmt-values(sq_mis_sol.source_config))$ in row-major order, a checkerboard #sym.checkmark.
+  ],
+)[
+  Each board cell becomes a clique with one vertex per tile type, and vertices of neighboring cells are adjacent when their touching colors differ. A tiling of an $L times L$ board is an independent set meeting all $L^2$ cliques. The output is polynomial in the side length $L$, not in its bit length.
+][
+  _Construction._ Order the cells row by row, and create a clique with one vertex per tile type for each cell. For horizontal neighbors, join a left tile to a right tile when the right color of the first differs from the left color of the second. For vertical neighbors, join an upper tile to a lower tile when the bottom color of the first differs from the top color of the second. The bound is $L^2$. Tiles may be reused and are not rotated.
+
+  _Correctness._ ($arrow.r.double$) A valid tiling chooses one tile per cell, and all touching colors agree, so its $L^2$ vertices are independent. ($arrow.l.double$) An independent set of size $L^2$ contains exactly one vertex of each cell. It places one tile in every cell, and the absence of edges means that all touching colors agree.
+
+  _Solution extraction._ Require an independent set of size $L^2$ and return the chosen tile index of each cell in row-major order.
+
+  _Size._ With $t$ tile types there are exactly $t L^2$ vertices. The cliques have $L^2 t(t-1) \/ 2$ edges and the $2L(L-1)$ pairs of neighboring cells at most $t^2$ each, so there are at most $5 t^2 L^2 \/ 2$ edges.
+
+  _Numbering._ The library numbers the vertices cell by cell in this order. Call a vertex live from its own step until the step of its last neighbor. While cell $(r, c)$ is processed, a live vertex lies in cells $(r, 0), dots, (r, c)$ or $(r-1, c), dots, (r-1, L-1)$, since every other earlier cell has had all neighbors processed. These are at most $L + 1$ cells, so at most $t(L + 1)$ vertices are live. Passed to the #link(<thm:MaximumIndependentSet-to-KingsSubgraph>)[King's subgraph mapping], this order gives at most $(4 t (L + 1) + 6)(4 t L^2 + 2)$ grid sites. The registered rule chooses its own order, so this bound is not registered.
+]
+
+#reduction-rule("Planar3Satisfiability", "KSatisfiability")[
+  Planar 3-SAT restricts the variable--clause incidence graph of a 3-CNF formula to be planar. Forgetting this restriction leaves an ordinary 3-SAT instance.
+][
+  _Construction._ Variables and clauses are unchanged. Each of the $m$ clauses has exactly three literals, so the target has $3m$ literal occurrences.
+
+  _Correctness._ Both problems ask for an assignment satisfying the same clauses. ($arrow.r.double$) An assignment satisfying the source satisfies the target. ($arrow.l.double$) An assignment satisfying the target satisfies the source, whose planarity does not constrain assignments.
+
+  _Solution extraction._ Identity.
+]
+
 #let sat_kc = load-example("Satisfiability", "KColoring")
 #let sat_kc_sol = sat_kc.solutions.at(0)
 #reduction-rule("Satisfiability", "KColoring",
@@ -17281,7 +17413,7 @@ The following reductions to Integer Linear Programming are straightforward formu
 ][
   _Construction (Copy-Line Method)._ Given $G = (V, E)$ with $n = |V|$:
 
-  1. _Vertex ordering:_ Compute a path decomposition of $G$ to obtain vertex order $(v_1, dots, v_n)$. The pathwidth determines the grid height.
+  1. _Vertex ordering:_ Take any order $(v_1, dots, v_n)$ of the vertices. The construction is correct for every order; the order affects only the grid size. The registered rule computes a path decomposition of $G$ to obtain one, and the library also accepts an order from the caller.
 
   2. _Copy lines:_ For each vertex $v_i$, create an L-shaped "copy line" on the grid:
   $ "CopyLine"(v_i) = {(r, c_i) : r in [r_"start", r_"stop"]} union {(r_i, c) : c in [c_i, c_"stop"]} $
@@ -17294,7 +17426,13 @@ The following reductions to Integer Linear Programming are straightforward formu
 
   _Correctness._ ($arrow.r.double$) An IS $S$ in $G$ maps to a grid IS by activating copy lines for vertices in $S$ (selecting alternating grid nodes) and deactivating lines for vertices not in $S$. At each crossing gadget between adjacent vertices $v_i, v_j in S$, at most one line is active, but since $v_i$ and $v_j$ are not both in $S$ (they are independent), no conflict arises. ($arrow.l.double$) A grid MIS determines which copy lines are active (majority of nodes selected). Active lines correspond to an IS in $G$: if two adjacent vertices $v_i, v_j$ were both active, their crossing gadget would prevent both from contributing fully, contradicting optimality.
 
-  _Solution extraction._ For each copy line, check if the majority of its vertices are in the grid MIS. Map back: $v_i in S$ iff copy line $i$ is active.
+  _Solution extraction._ For each copy line, check if the majority of its vertices are in the grid MIS. Map back: $v_i in S$ iff copy line $i$ is active. A grid optimum $z$ maps to the source optimum $z - Delta$. The empty graph maps to the empty grid with $Delta = 0$.
+
+  _Size._ Let $h$ be the largest number of simultaneously _live_ vertices, where $v_i$ is live from step $i$ until the step of its last neighbor, or only at step $i$ if no neighbor comes later. For $n > 0$,
+  $ |V(G_"grid")| <= min(5 n^2, (4h + 6)(4n + 2)) quad "and" quad |E(G_"grid")| <= min(11 n^2, 4 |V(G_"grid")|). $
+  The mapper reuses the slot of a vertex that is no longer live, so $h$ row slots suffice. Slots are $4$ apart, with $6$ further rows for padding and line ends, giving at most $4h + 6$ rows; the last of the $n$ columns needs no slot to its right, giving $4(n - 1) + 6 = 4n + 2$ columns. Each site has at most eight neighbors, hence $|E| <= 4|V|$.
+
+  For the quadratic bounds, the line of $v_i$ spans at most $i - 1$ vertical and $n - i$ horizontal slots, so all lines together have at most $4n(n-1) + n$ sites and $4n(n-1) + 5(n-1)$ edges. Two crossing lines add at most four further contacts. The only gadget that adds sites replaces a crossing of nonadjacent vertices; it adds $2$ sites and $10$ edges, and there are at most $n(n-1) \/ 2$ of them. The totals are at most $5n^2 - 4n$ sites and $11n(n-1) + 5(n-1) <= 11n^2$ edges. Neither count depends on the order, and these quadratic bounds are the registered ones.
 ]
 
 *Example: Petersen Graph.*#footnote[Generated using `cargo run --example export_petersen_mapping` from the accompanying code repository.] The Petersen graph ($n=10$, MIS$=4$) maps to a $30 times 42$ King's subgraph with 219 nodes and overhead $Delta = 89$. Solving MIS on the grid yields $"MIS"(G_"grid") = 4 + 89 = 93$. The weighted and unweighted KSG mappings share identical grid topology (same node positions and edges); only the vertex weights differ. With triangular lattice encoding @nguyen2023, the same graph maps to a $42 times 60$ grid with 395 nodes and overhead $Delta = 375$, giving $"MIS"(G_"tri") = 4 + 375 = 379$.
