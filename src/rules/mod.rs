@@ -71,6 +71,8 @@ pub(crate) mod kclique_subgraphisomorphism;
 pub(crate) mod kcoloring_bicliquecover;
 mod kcoloring_casts;
 pub(crate) mod kcoloring_clustering;
+pub(crate) mod kcoloring_ksatisfiability_k2;
+pub(crate) mod kcoloring_ksatisfiability_k3;
 pub(crate) mod kcoloring_partitionintocliques;
 pub(crate) mod kcoloring_twodimensionalconsecutivesets;
 pub(crate) mod kernel_satisfiability;
@@ -134,10 +136,12 @@ pub(crate) mod minimumvertexcover_minimumsetcovering;
 pub(crate) mod minimumvertexcover_minimumweightandorgraph;
 mod minmaxmulticenter_casts;
 mod mixedchinesepostman_casts;
+pub(crate) mod monochromatictriangle_ksatisfiability;
 pub(crate) mod naesatisfiability_maxcut;
 pub(crate) mod naesatisfiability_partitionintoperfectmatchings;
 pub(crate) mod naesatisfiability_satisfiability;
 pub(crate) mod naesatisfiability_setsplitting;
+pub(crate) mod nontautology_satisfiability;
 pub(crate) mod numerical3dimensionalmatching_numericalmatchingwithtargetsums;
 pub(crate) mod oneinthreesatisfiability_ksatisfiability;
 pub(crate) mod optimallineararrangement_consecutiveonesmatrixaugmentation;
@@ -410,6 +414,8 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     specs.extend(kclique_subgraphisomorphism::canonical_rule_example_specs());
     specs.extend(kcoloring_bicliquecover::canonical_rule_example_specs());
     specs.extend(kcoloring_clustering::canonical_rule_example_specs());
+    specs.extend(kcoloring_ksatisfiability_k2::canonical_rule_example_specs());
+    specs.extend(kcoloring_ksatisfiability_k3::canonical_rule_example_specs());
     specs.extend(kcoloring_partitionintocliques::canonical_rule_example_specs());
     specs.extend(kcoloring_twodimensionalconsecutivesets::canonical_rule_example_specs());
     specs.extend(knapsack_qubo::canonical_rule_example_specs());
@@ -492,6 +498,8 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     specs.extend(minimumvertexcover_minimumsetcovering::canonical_rule_example_specs());
     specs.extend(minimumvertexcover_minimumweightandorgraph::canonical_rule_example_specs());
     specs.extend(naesatisfiability_setsplitting::canonical_rule_example_specs());
+    specs.extend(monochromatictriangle_ksatisfiability::canonical_rule_example_specs());
+    specs.extend(nontautology_satisfiability::canonical_rule_example_specs());
     specs.extend(oneinthreesatisfiability_ksatisfiability::canonical_rule_example_specs());
     specs.extend(
         numerical3dimensionalmatching_numericalmatchingwithtargetsums::canonical_rule_example_specs(

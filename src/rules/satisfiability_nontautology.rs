@@ -43,6 +43,7 @@ impl crate::rules::AggregateReductionResult for ReductionSATToNonTautology {}
     transform = exact {
         num_vars = "num_vars",
         num_disjuncts = "num_clauses",
+        num_literals = "num_literals",
     })]
 impl ReduceTo<NonTautology> for Satisfiability {
     type Result = ReductionSATToNonTautology;

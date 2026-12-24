@@ -105,6 +105,11 @@ impl NonTautology {
         self.disjuncts.len()
     }
 
+    /// Get the total number of literal occurrences across all disjuncts.
+    pub fn num_literals(&self) -> usize {
+        self.disjuncts.iter().map(Vec::len).sum()
+    }
+
     /// Get the disjuncts.
     pub fn disjuncts(&self) -> &[Vec<i64>] {
         &self.disjuncts
@@ -153,7 +158,11 @@ impl Problem for NonTautology {
     type Solution = Vec<bool>;
     type Value = crate::types::Or;
 
-    crate::problem_parameters![("num_disjuncts", num_disjuncts), ("num_vars", num_vars),];
+    crate::problem_parameters![
+        ("num_disjuncts", num_disjuncts),
+        ("num_literals", num_literals),
+        ("num_vars", num_vars),
+    ];
 
     fn evaluate(
         &self,
