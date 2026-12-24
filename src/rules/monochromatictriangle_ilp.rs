@@ -132,7 +132,7 @@ impl ReduceTo<ILP<bool>> for MonochromaticTriangle<SimpleGraph> {
                 vec![],
                 ObjectiveSense::Minimize,
             )
-            .map_err(Self::target_construction)?,
+            .map_err(<Self as ReduceTo<ILP<bool>>>::target_construction)?,
         })
     }
 }

@@ -614,8 +614,18 @@
   #lbl]
 }
 
-// Find edge in graph-data by source/target names (O(1) lookup via pair index)
-#let find-edge(source, target) = {
+// Find edge in graph-data by source/target names (O(1) lookup via pair index),
+// or the exact edge when both variants are given
+#let find-edge(source, target, source-variant: none, target-variant: none) = {
+  if source-variant != none and target-variant != none {
+    let edge = _edges-by-source-name.at(source, default: ()).find(e => (
+      e.target-name == target
+        and graph-data.nodes.at(e.source).variant == source-variant
+        and graph-data.nodes.at(e.target).variant == target-variant
+    ))
+    assert(edge != none, message: "No reduction " + source + " -> " + target + " with the given variants")
+    return edge
+  }
   let fwd = _edge-by-pair.at(source + "->" + target, default: none)
   if fwd != none { fwd }
   else { _edge-by-pair.at(target + "->" + source, default: none) }
@@ -633,7 +643,10 @@
     if node.variant.weight == "i64" { parts.push("weighted") }
     else if node.variant.weight == "f64" { parts.push("real-weighted") }
   }
-  if "k" in node.variant { parts.push[$k$-ary] }
+  if "k" in node.variant {
+    let k = node.variant.k.slice(1)
+    if k == "N" { parts.push[$k$-ary] } else { parts.push[$k = #k$] }
+  }
   if parts.len() > 0 { [#base (#parts.join(", "))] } else { base }
 }
 
@@ -673,7 +686,7 @@
     ]
   }
   let arrow = sym.arrow.r
-  let edge = find-edge(source, target)
+  let edge = find-edge(source, target, source-variant: source-variant, target-variant: target-variant)
   let src-disp = if edge != none { variant-display(graph-data.nodes.at(edge.source)) }
                  else { display-name.at(source) }
   let tgt-disp = if edge != none { variant-display(graph-data.nodes.at(edge.target)) }
@@ -682,7 +695,7 @@
   let tgt-lbl = label("def:" + target)
   let parameters = if edge != none and edge.parameters.len() > 0 { edge.parameters } else { none }
   let thm-lbl = label("thm:" + detail-key(source, source-variant) + "-to-" + detail-key(target, target-variant))
-  covered-rules.update(old => old + ((source, target),))
+  covered-rules.update(old => old + ((source, target, thm-lbl, src-disp, tgt-disp),))
 
   [
     #v(1em)
@@ -767,12 +780,10 @@
     let tgt = display-name.at(r.at(1), default: [#r.at(1)])
     repr(src) + " → " + repr(tgt)
   })
-  for (source, target) in sorted-rules {
-    let results = query(label("thm:" + source + "-to-" + target))
+  for (.., thm-lbl, src-disp, tgt-disp) in sorted-rules {
+    let results = query(thm-lbl)
     if results.len() > 0 {
       let loc = results.first().location()
-      let src-disp = display-name.at(source, default: source)
-      let tgt-disp = display-name.at(target, default: target)
       entries.push(box(width: 1fr, link(loc)[#src-disp #sym.arrow.r #tgt-disp #box(width: 1fr, repeat[.]) #loc.page()]))
     }
   }
@@ -792,12 +803,10 @@
     let src = display-name.at(r.at(0), default: [#r.at(0)])
     repr(tgt) + " ← " + repr(src)
   })
-  for (source, target) in sorted-rules {
-    let results = query(label("thm:" + source + "-to-" + target))
+  for (.., thm-lbl, src-disp, tgt-disp) in sorted-rules {
+    let results = query(thm-lbl)
     if results.len() > 0 {
       let loc = results.first().location()
-      let src-disp = display-name.at(source, default: source)
-      let tgt-disp = display-name.at(target, default: target)
       entries.push(box(width: 1fr, link(loc)[#tgt-disp #sym.arrow.l #src-disp #box(width: 1fr, repeat[.]) #loc.page()]))
     }
   }
@@ -6584,7 +6593,7 @@ In all graph problems below, $G = (V, E)$ denotes an undirected graph with $|V| 
     #problem-def("MonochromaticTriangle")[
       Given an undirected graph $G = (V, E)$, determine whether the edges of $G$ can be 2-colored (each edge assigned color 0 or 1) so that no triangle is monochromatic — that is, for every three mutually adjacent vertices $u, v, w$, the three edges ${u, v}$, ${u, w}$, ${v, w}$ do not all receive the same color.
     ][
-      Monochromatic Triangle is closely related to Ramsey theory. By the classical result $R(3, 3) = 6$, the complete graph $K_6$ admits no valid 2-coloring, while $K_5$ does. The problem is NP-complete in general @garey1979[GT6]. The best known exact algorithm uses brute-force enumeration in $O^*(2^m)$ time, where $m = |E|$.
+      Monochromatic Triangle is closely related to Ramsey theory. By the classical result $R(3, 3) = 6$, the complete graph $K_6$ admits no valid 2-coloring, while $K_5$ does. The problem is NP-complete in general @garey1979[GT6]. With one Boolean variable per edge, each triangle gives two 3-literal clauses, so the 3-SAT bound of $O^*(1.307^m)$ via biased-PPSZ @hansen2019 applies, where $m = |E|$.
 
       *Example.* Consider $K_4$ with $n = #nv$ vertices and $m = #ne$ edges. A valid coloring assigns colors #sol.config.enumerate().map(((i, c)) => [edge #i $arrow.r$ #c]).join(", "), so that no triangle has all three edges the same color.
 
@@ -14754,6 +14763,60 @@ The following reductions to Integer Linear Programming are straightforward formu
   _Solution extraction._ $H = {e : x_e = 1}$.
 ]
 
+#let x3c_sat = load-example("ExactCoverBy3Sets", "Satisfiability")
+#let x3c_sat_sol = x3c_sat.solutions.at(0)
+#reduction-rule("ExactCoverBy3Sets", "Satisfiability",
+  example: true,
+  example-caption: [$u = #x3c_sat.source.instance.universe_size$ elements, $r = #x3c_sat.source.instance.subsets.len()$ subsets],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(x3c_sat) + " -o x3c.json",
+      "pred reduce x3c.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate x3c.json --config " + cli-config(x3c_sat_sol.source_config),
+    )
+
+    #{
+      let u = x3c_sat.source.instance.universe_size
+      let subsets = x3c_sat.source.instance.subsets
+      let r = subsets.len()
+      let clauses = x3c_sat.target.instance.clauses
+      let degree(e) = subsets.filter(s => e in s).len()
+      let lit(l) = {
+        let v = calc.abs(l)
+        let x = if v <= r { $x_#(v - 1)$ } else { $s_#(v - r)$ }
+        if l > 0 { x } else { $not #x$ }
+      }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let first = 1 + calc.max(0, 3 * degree(0) - 4)
+      let selected = x3c_sat_sol.source_config.enumerate().filter(((j, x)) => x).map(((j, x)) => j)
+      [
+        *Step 1 -- Source instance.* The universe is ${0, dots, #(u - 1)}$ with subsets #subsets.enumerate().map(((j, s)) => $S_#j = {#s.map(str).join($, $)}$).join([, ]).
+
+        *Step 2 -- Encode one element.* Element 0 lies in $d_0 = #degree(0)$ subsets. It gives #clauses.slice(0, first).map(show-clause).join([, ]), with counter variables #range(1, degree(0)).map(i => $s_#i$).join([, ]).
+
+        *Step 3 -- Encode the universe.* The degrees are $(#range(u).map(e => str(degree(e))).join($, $))$. Adding the other elements gives $#x3c_sat.target.instance.num_vars$ variables, #clauses.len() clauses and #clauses.map(c => c.literals.len()).sum() literal occurrences, within the bounds $4r = #(4 * r)$, $u + 9r = #(u + 9 * r)$ and $21r = #(21 * r)$.
+
+        *Step 4 -- Verify a witness.* The first $r$ values $(#fmt-values(x3c_sat_sol.source_config))$ select #selected.map(j => $S_#j$).join([ and ]), which partition the universe. The stored values of the counter variables are $(#fmt-values(x3c_sat_sol.target_config.slice(r)))$ #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  Every element must lie in exactly one selected subset. One clause per element requires a selected subset, and the sequential counter of Sinz @sinz2005 forbids two. For $u$ elements and $r$ subsets, the target has at most $4r$ variables, $u + 9r$ clauses and $21r$ literal occurrences.
+][
+  _At-most-one counter._ Let $y_1, dots, y_d$ be literals. For $d <= 1$ add nothing. Otherwise introduce fresh variables $s_1, dots, s_(d-1)$ and add $(not y_1 or s_1)$, then $(not y_i or s_i)$, $(not s_(i-1) or s_i)$ and $(not y_i or not s_(i-1))$ for $1 < i < d$, and finally $(not y_d or not s_(d-1))$. These are $3d - 4$ binary clauses. _Claim:_ an assignment to $y$ extends to $s$ satisfying them iff at most one $y_i$ is true. If at most one is true, set $s_i = y_1 or dots or y_i$. Every implication holds, and when $y_i$ is true no earlier literal is, so $s_(i-1)$ is false. Conversely, suppose $y_i$ and $y_j$ are true with $i < j$. Then $s_i$ is true, the implications $s_(k-1) => s_k$ make $s_(j-1)$ true, and $(not y_j or not s_(j-1))$ fails.
+
+  _Construction._ Let $S_0, dots, S_(r-1)$ be the source subsets, possibly with repetitions. Introduce a variable $x_j$ for each $S_j$. For each element $e$, let $y$ list the variables $x_j$ with $e in S_j$. Add the clause $(y_1 or dots or y_(d_e))$ and an at-most-one counter on $y$ with its own fresh variables. An element in no subset gives the empty clause, which is false.
+
+  _Correctness._ ($arrow.r.double$) Given an exact cover, set $x_j$ true iff $S_j$ is selected. Each element has exactly one true $y_i$, so its positive clause holds and, by the claim, its counter variables can be chosen. Different counters share no fresh variables, so the choices combine. ($arrow.l.double$) In a satisfying assignment, the positive clause of each element gives at least one selected subset containing it, and the claim gives at most one. The selected subsets therefore cover every element exactly once.
+
+  _Size derivation._ Let $d_e$ be the number of subsets containing $e$, so $sum_e d_e = 3r$. The counters use $sum_e max(0, d_e - 1) <= 3r$ fresh variables, for at most $4r$ in total. They use at most $sum_e 3 d_e = 9r$ clauses, besides the $u$ positive clauses. The positive clauses have $3r$ literal occurrences and the counter clauses two each, for at most $3r + 18r = 21r$.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the formula. Otherwise return its first $r$ values, which select an exact cover by the converse direction. The truth value maps identically.
+]
+
 #reduction-rule("ExactCoverBy3Sets", "ILP")[
   Each element must be covered by exactly one triple, and the number of selected triples must equal $|U|\/3$.
 ][
@@ -14904,6 +14967,231 @@ The following reductions to Integer Linear Programming are straightforward formu
   as its source truth value. Target feasibility maps to the source Boolean value.
 ]
 
+#let k2_sat = load-example("KColoring", "KSatisfiability", source-variant: (graph: "SimpleGraph", k: "K2"), target-variant: (k: "K2"))
+#let k2_sat_sol = k2_sat.solutions.at(0)
+#reduction-rule("KColoring", "KSatisfiability",
+  example: true,
+  source-variant: (graph: "SimpleGraph", k: "K2"),
+  target-variant: (k: "K2"),
+  example-source-variant: (graph: "SimpleGraph", k: "K2"),
+  example-target-variant: (k: "K2"),
+  example-caption: [A cycle with $n = #graph-num-vertices(k2_sat.source.instance)$ vertices and $m = #graph-num-edges(k2_sat.source.instance)$ edges],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(k2_sat) + " -o two-coloring.json",
+      "pred reduce two-coloring.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate two-coloring.json --config " + cli-config(k2_sat_sol.source_config),
+    )
+
+    #{
+      let edges = k2_sat.source.instance.graph.edges
+      let clauses = k2_sat.target.instance.clauses
+      let lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      [
+        *Step 1 -- Source instance.* The edges are #edges.map(((u, v)) => ${#u, #v}$).join([, ]).
+
+        *Step 2 -- Write two clauses per edge.* In edge order, the pairs are #range(edges.len()).map(i => [#show-clause(clauses.at(2 * i)), #show-clause(clauses.at(2 * i + 1))]).join([; ]). The formula has $#k2_sat.target.instance.num_vars$ variables, $2m = #clauses.len()$ clauses and $4m = #clauses.map(c => c.literals.len()).sum()$ literal positions.
+
+        *Step 3 -- Verify a witness.* The assignment $(#fmt-values(k2_sat_sol.target_config))$ gives the colors $(#fmt-values(k2_sat_sol.source_config))$, and the endpoints of every edge differ #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  Two-coloring is a 2-SAT problem @aspvall1979: "the endpoints differ" is a pair of 2-literal clauses. With $n$ vertices and $m$ edges, the target has $n$ variables, $2m$ clauses and $4m$ literal positions, so 2-coloring inherits a linear-time algorithm.
+][
+  _Construction._ Use one variable $x_v$ per vertex $v$, true when $v$ has color 1. For each edge ${u, v}$ add $(x_u or x_v)$ and $(not x_u or not x_v)$.
+
+  _Correctness._ Fix an assignment and an edge ${u, v}$. ($arrow.r.double$) If the endpoint colors differ, one variable is true and the other is false. The true one satisfies the first clause and the false one the second. ($arrow.l.double$) If both clauses hold, the first excludes both variables being false and the second excludes both being true, so the endpoint colors differ. Applying this to every edge shows that the proper 2-colorings are exactly the satisfying assignments.
+
+  _Size derivation._ There is one variable per vertex. Each edge gives two clauses of two positions each, for $2m$ clauses and $4m$ literal positions. These are equalities for every source instance.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise read color 1 for true and 0 for false. The truth value maps identically.
+]
+
+#let k3_sat = load-example("KColoring", "KSatisfiability", source-variant: (graph: "SimpleGraph", k: "K3"), target-variant: (k: "K3"))
+#let k3_sat_sol = k3_sat.solutions.at(0)
+#reduction-rule("KColoring", "KSatisfiability",
+  example: true,
+  source-variant: (graph: "SimpleGraph", k: "K3"),
+  target-variant: (k: "K3"),
+  example-source-variant: (graph: "SimpleGraph", k: "K3"),
+  example-target-variant: (k: "K3"),
+  example-caption: [$n = #graph-num-vertices(k3_sat.source.instance)$ vertices and $m = #graph-num-edges(k3_sat.source.instance)$ edges],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(k3_sat) + " -o three-coloring.json",
+      "pred reduce three-coloring.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate three-coloring.json --config " + cli-config(k3_sat_sol.source_config),
+    )
+
+    #{
+      let edges = k3_sat.source.instance.graph.edges
+      let n = graph-num-vertices(k3_sat.source.instance)
+      let clauses = k3_sat.target.instance.clauses
+      let lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let bits = k3_sat_sol.target_config
+      [
+        *Step 1 -- Source instance.* The edges are #edges.map(((u, v)) => ${#u, #v}$).join([, ]). Vertex $v$ and color $c$ use the variable $x_(3v + c + 1)$.
+
+        *Step 2 -- Give every vertex a color.* The vertex clauses are #clauses.slice(0, n).map(show-clause).join([, ]).
+
+        *Step 3 -- Separate the endpoints.* The first edge gives #clauses.slice(n, n + 3).map(show-clause).join([, ]), one clause per color. With the other edges, the formula has $3n = #k3_sat.target.instance.num_vars$ variables, $n + 3m = #clauses.len()$ clauses and $3n + 9m = #clauses.map(c => c.literals.len()).sum()$ literal positions.
+
+        *Step 4 -- Verify a witness.* The true variables #range(bits.len()).filter(i => bits.at(i)).map(i => $x_#(i + 1)$).join([, ]) give the colors $(#fmt-values(k3_sat_sol.source_config))$, and the endpoints of every edge differ #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  The assignment encoding of graph coloring @faber2024 uses one variable per vertex and color. For three colors every clause fits in 3-SAT. With $n$ vertices and $m$ edges, the target has $3n$ variables, $n + 3m$ clauses and $3n + 9m$ literal positions.
+][
+  _Construction._ For each vertex $v$ and color $c in {0, 1, 2}$ use a variable $x_(v,c)$. For each vertex add $(x_(v,0) or x_(v,1) or x_(v,2))$. For each edge ${u, v}$ and each color $c$ add $(not x_(u,c) or not x_(v,c) or not x_(v,c))$. The repeated last literal pads the clause to width three and does not change its truth value. No clause forbids a vertex from having several true colors.
+
+  _Correctness._ ($arrow.r.double$) Given a proper coloring, set $x_(v,c)$ true exactly when $v$ has color $c$. Every vertex clause holds. If an edge clause for ${u, v}$ and $c$ failed, both endpoints would have color $c$, a contradiction. ($arrow.l.double$) Given a satisfying assignment, each vertex clause supplies a true color; let $kappa(v)$ be the smallest one. If an edge ${u, v}$ had $kappa(u) = kappa(v) = c$, both $x_(u,c)$ and $x_(v,c)$ would be true and the edge clause for $c$ would fail. So $kappa$ is a proper coloring.
+
+  _Size derivation._ There are three variables per vertex, one clause per vertex and three clauses per edge. Every clause has three positions, for $3(n + 3m) = 3n + 9m$ literal positions. These are equalities for every source instance.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return $kappa$, which the vertex clauses make well defined. The truth value maps identically.
+]
+
+#let mono_sat = load-example("MonochromaticTriangle", "KSatisfiability")
+#let mono_sat_sol = mono_sat.solutions.at(0)
+#reduction-rule("MonochromaticTriangle", "KSatisfiability",
+  example: true,
+  example-caption: [$K_4$ with $m = #graph-num-edges(mono_sat.source.instance)$ edges and $T = #mono_sat.source.instance.triangles.len()$ triangles],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(mono_sat) + " -o monochromatic-triangle.json",
+      "pred reduce monochromatic-triangle.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate monochromatic-triangle.json --config " + cli-config(mono_sat_sol.source_config),
+    )
+
+    #{
+      let source = mono_sat.source.instance
+      let clauses = mono_sat.target.instance.clauses
+      let lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let colors = mono_sat_sol.source_config
+      [
+        *Step 1 -- Source instance.* The edges, in variable order $x_1, dots, x_#source.graph.edges.len()$, are #source.graph.edges.map(((u, v)) => ${#u, #v}$).join([, ]).
+
+        *Step 2 -- Write two clauses per triangle.* In triangle order, the pairs are #range(source.triangles.len()).map(i => [#show-clause(clauses.at(2 * i)), #show-clause(clauses.at(2 * i + 1))]).join([; ]). The formula has $#mono_sat.target.instance.num_vars$ variables, $2T = #clauses.len()$ clauses and $6T = #clauses.map(c => c.literals.len()).sum()$ literal positions.
+
+        *Step 3 -- Verify a witness.* Under $(#fmt-values(colors))$ the triangles have the color triples #source.triangles.map(t => $(#fmt-values(t.map(e => colors.at(e))))$).join([, ]), and each contains both colors #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  Two colors on the edges of a triangle are not all equal exactly when one 3-literal clause and its negated copy both hold @garey1979. With $m$ edges and $T$ triangles, the target has $m$ variables, $2T$ clauses and $6T$ literal positions. $T$ can be cubic in the number of vertices.
+][
+  _Construction._ Use one variable $x_e$ per edge $e$, true when $e$ has color 1. For each triangle with edges $a, b, c$ add $(x_a or x_b or x_c)$ and $(not x_a or not x_b or not x_c)$.
+
+  _Correctness._ Fix an assignment and a triangle. ($arrow.r.double$) If its edges are not all equal, some edge has color 1 and satisfies the first clause, and some edge has color 0 and satisfies the second. ($arrow.l.double$) If both clauses hold, the first excludes all three colors being 0 and the second excludes all three being 1, so the triangle is not monochromatic. Applying this to every triangle shows that the valid edge colorings are exactly the satisfying assignments. An edge in no triangle is unconstrained on both sides.
+
+  _Size derivation._ There is one variable per edge. Each triangle gives two clauses of three positions each, for $2T$ clauses and $6T$ literal positions. These are equalities for every source instance.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return it unchanged, in edge order. The truth value maps identically.
+]
+
+#let nt_sat = load-example("NonTautology", "Satisfiability")
+#let nt_sat_sol = nt_sat.solutions.at(0)
+#reduction-rule("NonTautology", "Satisfiability",
+  example: true,
+  example-caption: [$n = #nt_sat.source.instance.num_vars$ variables and $m = #nt_sat.source.instance.disjuncts.len()$ disjuncts],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(nt_sat) + " -o non-tautology.json",
+      "pred reduce non-tautology.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate non-tautology.json --config " + cli-config(nt_sat_sol.source_config),
+    )
+
+    #{
+      let source = nt_sat.source.instance
+      let clauses = nt_sat.target.instance.clauses
+      let lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let assignment = nt_sat_sol.source_config
+      let is-false(l) = if l > 0 { not assignment.at(l - 1) } else { assignment.at(-l - 1) }
+      [
+        *Step 1 -- Source instance.* The disjuncts are #source.disjuncts.map(d => $(#d.map(lit).join($and$))$).join([, ]).
+
+        *Step 2 -- Negate each disjunct.* This gives the clauses #clauses.map(show-clause).join([, ]). The formula has $#nt_sat.target.instance.num_vars$ variables, $#clauses.len()$ clauses and $#clauses.map(c => c.literals.len()).sum()$ literal occurrences, the same counts as the source.
+
+        *Step 3 -- Verify a witness.* Under $(#fmt-values(assignment))$ the false literals of the disjuncts are #source.disjuncts.map(d => $#d.filter(is-false).map(lit).join($,$)$).join([; ]), so every disjunct is false and every clause holds #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  By De Morgan's law, a DNF formula is false exactly when the CNF formula with every literal negated is true @garey1979. Variables, terms and literal occurrences are preserved one for one. This reverses the Satisfiability to Non-Tautology rule.
+][
+  _Construction._ Keep the $n$ variables. Replace each disjunct $(ell_1 and dots and ell_k)$ by the clause $(overline(ell_1) or dots or overline(ell_k))$. An empty disjunct gives the empty clause.
+
+  _Correctness._ Fix an assignment. ($arrow.r.double$) If the DNF formula is false, every disjunct has a false literal, whose negation satisfies the corresponding clause. ($arrow.l.double$) If every clause holds, each clause has a true literal, whose negation is a false literal of the corresponding disjunct. So every disjunct is false. An empty disjunct is always true and its empty clause is always false, so neither side has a solution. With no disjuncts, both sides accept every assignment.
+
+  _Size derivation._ The variables are unchanged, each disjunct gives one clause, and each literal occurrence gives one literal. These are equalities for every source instance.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return it unchanged. The truth value maps identically.
+]
+
+#let oit_ksat = load-example("OneInThreeSatisfiability", "KSatisfiability")
+#let oit_ksat_sol = oit_ksat.solutions.at(0)
+#reduction-rule("OneInThreeSatisfiability", "KSatisfiability",
+  example: true,
+  example-target-variant: (k: "K3"),
+  example-caption: [$n = #oit_ksat.source.instance.num_vars$ variables, $m = #sat-num-clauses(oit_ksat.source.instance)$ exactly-one clauses],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(oit_ksat) + " -o one-in-three.json",
+      "pred reduce one-in-three.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate one-in-three.json --config " + cli-config(oit_ksat_sol.source_config),
+    )
+
+    #{
+      let source = oit_ksat.source.instance
+      let clauses = oit_ksat.target.instance.clauses
+      let lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let assignment = oit_ksat_sol.source_config
+      let is-true(l) = if l > 0 { assignment.at(l - 1) } else { not assignment.at(-l - 1) }
+      [
+        *Step 1 -- Source instance.* Exactly one position must be true in each of #source.clauses.map(c => $(#c.literals.map(lit).join($,$))$).join([, ]).
+
+        *Step 2 -- Expand each clause.* Each source clause gives four target clauses: #range(source.clauses.len()).map(j => [clause #(j + 1): #clauses.slice(4 * j, 4 * j + 4).map(show-clause).join([, ])]).join([; ]). The formula has $#oit_ksat.target.instance.num_vars$ variables, $4m = #clauses.len()$ clauses and $12m = #clauses.map(c => c.literals.len()).sum()$ literal positions.
+
+        *Step 3 -- Verify a witness.* Under $(#fmt-values(assignment))$ the only true positions are #source.clauses.map(c => $#c.literals.filter(is-true).map(lit).join($,$)$).join([, ]) in the respective clauses, so every target clause holds #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  An exactly-one constraint @schaefer1978 on three positions is one 3-literal clause together with the three pairwise exclusions. With $n$ variables and $m$ clauses, the target has $n$ variables, $4m$ clauses and $12m$ literal positions. No auxiliary variable is needed.
+][
+  _Construction._ Keep the $n$ variables. For each source clause $(a, b, c)$ add
+  $ (a or b or c), quad (not a or not b or not b), quad (not a or not c or not c), quad (not b or not c or not c). $
+  The target model requires exactly three literal positions, so each two-literal exclusion repeats its last literal. A disjunction is unchanged by repeating one of its literals, so this padding preserves the truth value of the clause under every assignment.
+
+  _Correctness._ Fix an assignment and a source clause, and let $t$ be its number of true positions. ($arrow.r.double$) If $t = 1$, the first target clause holds, and any two distinct positions include a false one, so the three exclusions hold. ($arrow.l.double$) If the four target clauses hold, the first gives $t >= 1$. If $t >= 2$, two distinct positions are both true and their exclusion fails, a contradiction. Hence $t = 1$. The argument counts positions rather than variables, so repeated and opposite literals in a source clause are covered. Applying it to every clause shows that the source solutions are exactly the satisfying assignments of the target.
+
+  _Size derivation._ The variables are unchanged. Each source clause gives four target clauses of three positions each, for $4m$ clauses and $12m$ literal positions. These are equalities for every source instance.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return it unchanged, which is a source solution by the converse direction. The truth value maps identically.
+]
+
 #reduction-rule("Kernel", "ILP", example: true)[
   Encode independence and outgoing absorption with one binary variable per vertex.
   The elementary encoding below follows the two defining kernel conditions.
@@ -14924,6 +15212,51 @@ The following reductions to Integer Linear Programming are straightforward formu
 
   _Solution extraction._ Validate target feasibility and return the selected
   vertices as a Boolean vector. Target feasibility maps to the source Boolean value.
+]
+
+#let ker_sat = load-example("Kernel", "Satisfiability")
+#let ker_sat_sol = ker_sat.solutions.at(0)
+#reduction-rule("Kernel", "Satisfiability",
+  example: true,
+  example-caption: [$n = #ker_sat.source.instance.graph.num_vertices$ vertices, $m = #ker_sat.source.instance.graph.arcs.len()$ arcs],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(ker_sat) + " -o kernel.json",
+      "pred reduce kernel.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate kernel.json --config " + cli-config(ker_sat_sol.source_config),
+    )
+
+    #{
+      let n = ker_sat.source.instance.graph.num_vertices
+      let arcs = ker_sat.source.instance.graph.arcs
+      let m = arcs.len()
+      let clauses = ker_sat.target.instance.clauses
+      let selected = ker_sat_sol.target_config.enumerate().filter(((v, x)) => x).map(((v, x)) => v)
+      let show-clause(c) = $(#c.literals.map(l => if l > 0 { $x_#(l - 1)$ } else { $not x_#(-l - 1)$ }).join($or$))$
+      [
+        *Step 1 -- Source instance.* The digraph has $n = #n$ vertices and the $m = #m$ arcs ${#arcs.map(((u, v)) => $(#u, #v)$).join($, $)}$.
+
+        *Step 2 -- Independence clauses.* One per arc: #clauses.slice(0, m).map(show-clause).join([, ]).
+
+        *Step 3 -- Absorption clauses.* One per vertex: #clauses.slice(m).map(show-clause).join([, ]). The formula has $n = #ker_sat.target.instance.num_vars$ variables, $n + m = #clauses.len()$ clauses and $n + 3m = #clauses.map(c => c.literals.len()).sum()$ literal occurrences.
+
+        *Step 4 -- Verify a witness.* The assignment $(#fmt-values(ker_sat_sol.target_config))$ selects ${#fmt-values(selected)}$. Every arc has an unselected endpoint, and #range(n).filter(u => u not in selected).map(u => [vertex $#u$ is absorbed by $#arcs.filter(((a, b)) => a == u and b in selected).at(0).at(1)$]).join([, ]) #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  The two conditions defining a kernel @chvatal1973 are clauses over one variable per vertex. With $n$ vertices and $m$ arcs the formula has $n$ variables, $n + m$ clauses and $n + 3m$ literal occurrences. This is the clausal form of the direct ILP encoding.
+][
+  _Construction._ Let $G = (V, A)$ be the source digraph, without self-loops or repeated arcs. Introduce a variable $x_v$ for each $v in V$. For each arc $(u, v) in A$ add the independence clause $(not x_u or not x_v)$. For each vertex $u in V$ add the absorption clause $(x_u or or.big_((u, v) in A) x_v)$, which is the unit clause $(x_u)$ when $u$ is a sink.
+
+  _Correctness._ ($arrow.r.double$) Let $K$ be a kernel and set $x_v$ true iff $v in K$. Independence puts an endpoint of every arc outside $K$, so each independence clause holds. The absorption clause of $u in K$ holds through $x_u$. If $u in.not K$, there is an arc $(u, v)$ with $v in K$, and the clause holds through $x_v$. ($arrow.l.double$) Let $x$ satisfy the formula and let $K = {v : x_v}$. An arc with both endpoints in $K$ would falsify its independence clause, so $K$ is independent. If $u in.not K$, the absorption clause of $u$ has another true literal $x_v$ with $(u, v) in A$, so $v in K$ absorbs $u$.
+
+  _Size derivation._ The $m$ independence clauses contribute $2m$ literal occurrences. The absorption clause of $u$ has $1 + deg^+(u)$ literals, and summing over $V$ gives $n + m$. The totals $n$, $n + m$ and $n + 3m$ are equalities for every source instance.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the formula. Otherwise return it unchanged as the vertex selection, which is a kernel by the converse direction. The formula is satisfiable iff a kernel exists, so the truth value maps identically.
 ]
 
 #reduction-rule("NAESatisfiability", "ILP")[

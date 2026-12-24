@@ -35,6 +35,7 @@ pub(crate) mod exactcoverby3sets_boundeddiameterspanningtree;
 pub(crate) mod exactcoverby3sets_maximumsetpacking;
 pub(crate) mod exactcoverby3sets_minimumaxiomset;
 pub(crate) mod exactcoverby3sets_minimumfaultdetectiontestset;
+pub(crate) mod exactcoverby3sets_satisfiability;
 pub(crate) mod exactcoverby3sets_staffscheduling;
 pub(crate) mod exactcoverby3sets_subsetproduct;
 pub(crate) mod factoring_circuit;
@@ -70,8 +71,11 @@ pub(crate) mod kclique_subgraphisomorphism;
 pub(crate) mod kcoloring_bicliquecover;
 mod kcoloring_casts;
 pub(crate) mod kcoloring_clustering;
+pub(crate) mod kcoloring_ksatisfiability_k2;
+pub(crate) mod kcoloring_ksatisfiability_k3;
 pub(crate) mod kcoloring_partitionintocliques;
 pub(crate) mod kcoloring_twodimensionalconsecutivesets;
+pub(crate) mod kernel_satisfiability;
 mod knapsack_qubo;
 pub(crate) mod ksatisfiability_acyclicpartition;
 pub(crate) mod ksatisfiability_bicliquecover;
@@ -132,11 +136,14 @@ pub(crate) mod minimumvertexcover_minimumsetcovering;
 pub(crate) mod minimumvertexcover_minimumweightandorgraph;
 mod minmaxmulticenter_casts;
 mod mixedchinesepostman_casts;
+pub(crate) mod monochromatictriangle_ksatisfiability;
 pub(crate) mod naesatisfiability_maxcut;
 pub(crate) mod naesatisfiability_partitionintoperfectmatchings;
 pub(crate) mod naesatisfiability_satisfiability;
 pub(crate) mod naesatisfiability_setsplitting;
+pub(crate) mod nontautology_satisfiability;
 pub(crate) mod numerical3dimensionalmatching_numericalmatchingwithtargetsums;
+pub(crate) mod oneinthreesatisfiability_ksatisfiability;
 pub(crate) mod optimallineararrangement_consecutiveonesmatrixaugmentation;
 pub(crate) mod optimallineararrangement_sequencingtominimizeweightedcompletiontime;
 pub(crate) mod paintshop_qubo;
@@ -351,6 +358,7 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     specs
         .extend(decisionminimumdominatingset_minimumsummulticenter::canonical_rule_example_specs());
     specs.extend(decisionminimumvertexcover_hamiltoniancircuit::canonical_rule_example_specs());
+    specs.extend(exactcoverby3sets_satisfiability::canonical_rule_example_specs());
     specs.extend(exactcoverby3sets_staffscheduling::canonical_rule_example_specs());
     specs.extend(staffscheduling_qubo::canonical_rule_example_specs());
     specs.extend(closestvectorproblem_qubo::canonical_rule_example_specs());
@@ -406,10 +414,13 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     specs.extend(kclique_subgraphisomorphism::canonical_rule_example_specs());
     specs.extend(kcoloring_bicliquecover::canonical_rule_example_specs());
     specs.extend(kcoloring_clustering::canonical_rule_example_specs());
+    specs.extend(kcoloring_ksatisfiability_k2::canonical_rule_example_specs());
+    specs.extend(kcoloring_ksatisfiability_k3::canonical_rule_example_specs());
     specs.extend(kcoloring_partitionintocliques::canonical_rule_example_specs());
     specs.extend(kcoloring_twodimensionalconsecutivesets::canonical_rule_example_specs());
     specs.extend(knapsack_qubo::canonical_rule_example_specs());
     specs.extend(longestcommonsubsequence_maximumindependentset::canonical_rule_example_specs());
+    specs.extend(kernel_satisfiability::canonical_rule_example_specs());
     specs.extend(ksatisfiability_cyclicordering::canonical_rule_example_specs());
     specs.extend(ksatisfiability_acyclicpartition::canonical_rule_example_specs());
     specs.extend(ksatisfiability_bicliquecover::canonical_rule_example_specs());
@@ -487,6 +498,9 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     specs.extend(minimumvertexcover_minimumsetcovering::canonical_rule_example_specs());
     specs.extend(minimumvertexcover_minimumweightandorgraph::canonical_rule_example_specs());
     specs.extend(naesatisfiability_setsplitting::canonical_rule_example_specs());
+    specs.extend(monochromatictriangle_ksatisfiability::canonical_rule_example_specs());
+    specs.extend(nontautology_satisfiability::canonical_rule_example_specs());
+    specs.extend(oneinthreesatisfiability_ksatisfiability::canonical_rule_example_specs());
     specs.extend(
         numerical3dimensionalmatching_numericalmatchingwithtargetsums::canonical_rule_example_specs(
         ),
