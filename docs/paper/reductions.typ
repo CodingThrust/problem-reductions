@@ -17655,6 +17655,24 @@ The following reductions to Integer Linear Programming are straightforward formu
   _Overhead._ Both vertex and edge counts grow as $O(n^2)$ where $n = |V|$, matching the KSG mapping.
 ]
 
+#reduction-rule("MaximumIndependentSet", "TriangularSubgraph",
+  target-variant: (graph: "TriangularSubgraph", weight: "One"),
+)[
+  An unweighted graph $G = (V, E)$ with $n = |V|$ maps to an induced subgraph $T$ of the triangular lattice with unit weights such that $alpha(T) = alpha(G) + Delta$, where $Delta$ depends only on the layout. For $n >= 2$, with $X$ nonadjacent and $E' = |E|$ adjacent pairs, $T$ has $43X + 33E' + 11n - 24$ vertices, $61X + 39E' + 10n - 24$ edges and $Delta = 19X + 16E' + 5n - 12$. The cell geometry follows the crossing-lattice architecture of @nguyen2023 with gadgets from #link("https://github.com/wuxian3/triangular-mis")[`triangular-mis`].
+][
+  _Construction._ Use axial lattice coordinates $(q, r)$ with neighbours $(plus.minus 1, 0)$, $(0, plus.minus 1)$ and $plus.minus (1, -1)$. Number the vertices $0, dots, n - 1$. For every pair $i < j$ place a cell centred at $(14 j, -14 i)$: a 25-site crossing core if $v_i v_j in.not E$, and a 9-site crossing core with conflict if $v_i v_j in E$. Each core has four pins $p_1, dots, p_4$ joined by arms with an even number of edges to ports at distance 6 north, west, south and east of the centre. Line $j$ runs vertically through the cells of column $j$ via $p_1, p_3$; line $i$ runs horizontally through the cells of row $i$ via $p_2, p_4$. For $0 < i < n - 1$ an induced 11-site path turns line $i$ from north to east at $(14 i, -14 i)$. One bridge site joins consecutive segments of a line. A single vertex gives one site; the empty graph gives the empty lattice graph.
+
+  _Logical graph._ Replace each core by two 3-vertex channels $p_1 - a - p_3$ and $p_2 - b - p_4$, plus the edge $p_1 p_4$ in an edge cell. Each line $W_i$ becomes an odd path $P_(2k_i + 1)$, and every edge between two lines joins pins, which lie at even positions. Let $Delta_c = 7$ for a nonedge core and $Delta_c = 1$ for an edge core, and $Delta = sum_i k_i + sum_c Delta_c$.
+
+  _Core certificate._ For a pin set $S$ let $P(S)$ and $L(S)$ be the maximum independent sets of the physical core and of the logical cell with exactly the pins $S$ selected. Exhaustive enumeration gives $P(S) = L(S) + Delta_c$ for $S in {emptyset, {p_1, p_3}, {p_2, p_4}, {p_1, dots, p_4}}$ whenever $L(S)$ is defined, and $P(S) <= max_(S' subset.eq S) L(S') + Delta_c$ for all 16 pin sets. Interior core sites touch nothing outside the core.
+
+  _Correctness._ ($arrow.r.double$) Lift an independent set $I$ of $G$: select the even positions of $W_i$ for $v_i in I$ and the odd positions otherwise. Inside an edge cell both pins $p_1, p_4$ belong to selected lines only if $v_i, v_j in I$, which is excluded, so the lift is independent with $sum_i k_i + |I|$ logical vertices. Each cell has one of the four pin sets above, so replacing every logical cell by a physical core of size $L(S) + Delta_c$ with the same pins gives an independent set of $T$ of size $|I| + Delta$. ($arrow.l.double$) Let $J$ be an independent set of $T$. In each core replace $J$ by a logical cell state of size $|J inter "core"| - Delta_c$ using only pins of $J$; the certificate guarantees one exists, and the exterior stays compatible. The result is a logical independent set of size $|J| - sum_c Delta_c$. A path $P_(2k + 1)$ holds at most $k + 1$ vertices of an independent set, and $k + 1$ only as all even positions. Replacing a line below $k_i$ by its odd positions, which have no edges to other lines, never decreases the size, and the lines at $k_i + 1$ form an independent set of $G$. Hence $alpha(T) <= alpha(G) + Delta$, and with the lift, equality.
+
+  _Solution extraction._ Given a maximum independent set of $T$, perform the core replacement above, choosing the state with fewest pins, and select $v_i$ iff $W_i$ holds $k_i + 1$ vertices. At a maximum every line holds $k_i$ or $k_i + 1$; any other count, or a core with no admissible state, is rejected.
+
+  _Size._ Nonedge and edge cells, arms included, have 41 and 31 sites with 57 and 35 edges, the $n - 2$ turns 11 sites and 10 edges, and the $2(X + E') - 2$ bridges one site and two edges each. No other lattice contacts occur. Summing gives the counts in the statement, and $Delta$ follows from the path lengths. For the path $v_0 v_1 v_2$, $T$ has 118 vertices, $Delta = 54$ and $alpha(T) = 56$; the decoded set is ${v_0, v_2}$.
+]
+
 *Weighted Extension.* For MWIS, copy lines use weighted vertices (weights 1, 2, or 3). Source weights $< 1$ are added to designated "pin" vertices.
 
 *QUBO Mapping.* A QUBO problem $min bold(x)^top Q bold(x)$ maps to weighted MIS on a grid by:

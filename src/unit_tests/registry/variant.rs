@@ -431,7 +431,9 @@ fn unit_variants_construct_without_unit_inputs() {
             "SteinerTree" => json!({"graph":graph,"terminals":[0,2]}),
             "MaximumIndependentSet" => match entry.variant_map()["graph"].as_str() {
                 "SimpleGraph" => json!({"graph":[[0,1],[1,2]]}),
-                "KingsSubgraph" => json!({"positions":[[0,0],[1,0],[2,0]]}),
+                "KingsSubgraph" | "TriangularSubgraph" => {
+                    json!({"positions":[[0,0],[1,0],[2,0]]})
+                }
                 "UnitDiskGraph" => {
                     json!({"positions":[[0.0,0.0],[1.0,0.0],[2.0,0.0]],"radius":1.1})
                 }

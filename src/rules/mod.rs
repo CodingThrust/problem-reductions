@@ -106,6 +106,7 @@ pub(crate) mod maximumclique_maximumindependentset;
 mod maximumcokplex_casts;
 mod maximumedgeweightedkclique_casts;
 mod maximumindependentset_casts;
+mod maximumindependentset_crossinglattice;
 mod maximumindependentset_gridgraph;
 pub(crate) mod maximumindependentset_maximumclique;
 pub(crate) mod maximumindependentset_maximumsetpacking;
