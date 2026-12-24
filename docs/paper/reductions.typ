@@ -293,6 +293,7 @@
   "BalancedCompleteBipartiteSubgraph": [Balanced Complete Bipartite Subgraph],
   "BoundedComponentSpanningForest": [Bounded Component Spanning Forest],
   "BinPacking": [Bin Packing],
+  "BinaryConstraintSatisfaction": [Binary Constraint Satisfaction],
   "BoyceCoddNormalFormViolation": [Boyce-Codd Normal Form Violation],
   "Clustering": [Clustering],
   "CapacityAssignment": [Capacity Assignment],
@@ -310,6 +311,7 @@
   "ClosestString": [Closest String],
   "ClosestSubstring": [Closest Substring],
   "ExactCoverBy3Sets": [Exact Cover by 3-Sets],
+  "GeneralizedExactCover": [Generalized Exact Cover],
   "ThreeDimensionalMatching": [Three-Dimensional Matching],
   "SubsetProduct": [Subset Product],
   "SubsetSum": [Subset Sum],
@@ -370,6 +372,7 @@
   "QuadraticDiophantineEquations": [Quadratic Diophantine Equations],
   "SimultaneousIncongruences": [Simultaneous Incongruences],
   "QuantifiedBooleanFormulas": [Quantified Boolean Formulas (QBF)],
+  "RenamableHorn": [Renamable Horn],
   "RectilinearPictureCompression": [Rectilinear Picture Compression],
   "FeasibleRegisterAssignment": [Feasible Register Assignment],
   "MinimumRegisterSufficiencyForLoops": [Minimum Register Sufficiency for Loops],
@@ -4329,6 +4332,31 @@ In all graph problems below, $G = (V, E)$ denotes an undirected graph with $|V| 
 }
 
 #{
+  let x = load-model-example("GeneralizedExactCover")
+  let p = x.instance.num_primary_columns
+  let s = x.instance.num_secondary_columns
+  let rows = x.instance.rows
+  let show-row(j) = $R_#j = {#rows.at(j).map(str).join($, $)}$
+  let selected = x.optimal_config.enumerate().filter(((j, v)) => v).map(((j, v)) => j)
+  let columns = selected.map(j => rows.at(j)).flatten()
+  [
+    #problem-def("GeneralizedExactCover")[
+      Given $p$ primary columns $0, dots, p - 1$, $s$ secondary columns $p, dots, p + s - 1$ and rows $R_0, dots, R_(r-1) subset.eq {0, dots, p + s - 1}$, find a set of rows such that every primary column lies in exactly one selected row and every secondary column lies in at most one.
+    ][
+    This is the form of exact cover solved by Knuth's dancing links @knuth2000, where secondary columns express "at most one" constraints such as the diagonals in the $n$-queens problem. Without secondary columns it is the exact cover problem, which contains Exact Cover by 3-Sets and is therefore NP-complete. With a variable per row and a slack variable per secondary column, every column asks for exactly one true variable. The exact satisfiability algorithm of Hoi @hoi2020 then gives $O^*(1.1674^(r+s))$.
+
+    *Example.* Let $p = #p$, $s = #s$ and #range(rows.len()).map(show-row).join([, ]). Selecting #selected.map(j => $R_#j$).join([ and ]) uses the columns #columns.map(str).join([, ]), so every primary column is covered once and no secondary column twice. The selection $R_0, R_3, R_4$ covers each primary column once but uses secondary column 3 twice, so it is not a solution.
+
+    #pred-commands(
+      "pred create --example GeneralizedExactCover -o generalized-exact-cover.json",
+      "pred solve generalized-exact-cover.json",
+      "pred evaluate generalized-exact-cover.json --config " + cli-config(x.optimal_config),
+    )
+    ]
+  ]
+}
+
+#{
   let x3c = load-model-example("ExactCoverBy3Sets")
   let n = x3c.instance.universe_size
   let q = int(n / 3)
@@ -5689,6 +5717,30 @@ In all graph problems below, $G = (V, E)$ denotes an undirected graph with $|V| 
       "pred create --example OneInThreeSatisfiability -o 1in3sat.json",
       "pred solve 1in3sat.json",
       "pred evaluate 1in3sat.json --config " + cli-config(x.optimal_config),
+    )
+    ]
+  ]
+}
+
+#{
+  let x = load-model-example("RenamableHorn")
+  let clauses = x.instance.clauses
+  let flips = x.optimal_config
+  let lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+  let flip(l) = if flips.at(calc.abs(l) - 1) { -l } else { l }
+  let show-clause(ls) = $(#ls.map(lit).join($or$))$
+  [
+    #problem-def("RenamableHorn")[
+      Given a CNF formula over $n$ Boolean variables, find a set of variables, encoded as $r in {0, 1}^n$, such that negating every literal of each variable with $r_i = 1$ leaves at most one distinct positive literal in every clause.
+    ][
+    A clause with at most one positive literal is a Horn clause, and Horn formulas are solvable in linear time by unit propagation. Lewis @lewis1978 showed that finding a renaming into Horn form is itself a 2-SAT problem, and Aspvall @aspvall1980 reduced its size to give a linear-time algorithm. Formulas with such a renaming therefore form a tractable class of SAT that can be recognized efficiently.
+
+    *Example.* The formula #clauses.map(c => show-clause(c.literals)).join($and$) has a clause with two positive literals. Flipping #range(flips.len()).filter(i => flips.at(i)).map(i => $x_#(i + 1)$).join([ and ]) gives #clauses.map(c => show-clause(c.literals.map(flip))).join($and$), in which every clause is Horn.
+
+    #pred-commands(
+      "pred create --example RenamableHorn -o renamable-horn.json",
+      "pred solve renamable-horn.json",
+      "pred evaluate renamable-horn.json --config " + cli-config(x.optimal_config),
     )
     ]
   ]
@@ -8084,6 +8136,28 @@ In all graph problems below, $G = (V, E)$ denotes an undirected graph with $|V| 
         "pred solve cyclic_ordering.json",
         "pred evaluate cyclic_ordering.json --config " + cli-config(config),
       )
+    ]
+  ]
+}
+
+#{
+  let x = load-model-example("BinaryConstraintSatisfaction")
+  let sizes = x.instance.domain_sizes
+  let conflicts = x.instance.conflicts
+  let sol = x.optimal_config
+  [
+    #problem-def("BinaryConstraintSatisfaction")[
+      Given $n$ variables, where variable $i$ has the domain ${0, dots, d_i - 1}$ with $d_i >= 1$, and a list of conflicts $(i, a, j, b)$ with $i != j$, $a < d_i$ and $b < d_j$, find values $v_i < d_i$ such that no conflict has both $v_i = a$ and $v_j = b$. The variants K2 and K3 require $d_i <= 2$ and $d_i <= 3$ for all $i$.
+    ][
+    Binary constraint satisfaction with explicit forbidden pairs generalizes graph coloring, list coloring and graph homomorphism. Three-coloring is the K3 variant with a conflict for each edge and color, so K3 and the general variant are NP-complete. A solution is an independent set of size $n$ in the graph on all $D = sum_i d_i$ values whose edges are the conflicts and the pairs within each domain. The maximum independent set algorithm of Xiao and Nagamochi @xiao2017 therefore gives $O^*(1.1996^D)$. For three values per variable, Beigel and Eppstein @beigel2005 solve the problem in $O^*(1.3645^n)$. For two values it is 2-SAT, which is solvable in linear time @aspvall1979.
+
+    *Example.* Take the domain sizes $(#sizes.map(str).join($, $))$ and the conflicts #conflicts.map(c => $(#c.map(str).join($, $))$).join([, ]). The values $(#fmt-values(sol))$ violate no conflict.
+
+    #pred-commands(
+      "pred create --example BinaryConstraintSatisfaction -o binary-csp.json",
+      "pred solve binary-csp.json",
+      "pred evaluate binary-csp.json --config " + cli-config(x.optimal_config),
+    )
     ]
   ]
 }
@@ -14964,6 +15038,261 @@ The following reductions to Integer Linear Programming are straightforward formu
 
   _Solution extraction._ Validate target feasibility and read each binary variable
   as its source truth value. Target feasibility maps to the source Boolean value.
+]
+
+#let gec_sat = load-example("GeneralizedExactCover", "Satisfiability")
+#let gec_sat_sol = gec_sat.solutions.at(0)
+#reduction-rule("GeneralizedExactCover", "Satisfiability",
+  example: true,
+  example-caption: [$p = #gec_sat.source.instance.num_primary_columns$ primary columns, $s = #gec_sat.source.instance.num_secondary_columns$ secondary column, $r = #gec_sat.source.instance.rows.len()$ rows],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(gec_sat) + " -o generalized-exact-cover.json",
+      "pred reduce generalized-exact-cover.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate generalized-exact-cover.json --config " + cli-config(gec_sat_sol.source_config),
+    )
+
+    #{
+      let source = gec_sat.source.instance
+      let clauses = gec_sat.target.instance.clauses
+      let total = clauses.map(c => c.literals.len()).sum()
+      let (p, rows) = (source.num_primary_columns, source.rows)
+      let r = rows.len()
+      let entries = rows.map(row => row.len()).sum()
+      let degree(c) = rows.filter(row => c in row).len()
+      let lit(l) = {
+        let v = calc.abs(l)
+        let x = if v <= r { $x_#(v - 1)$ } else { $s_#(v - r)$ }
+        if l > 0 { x } else { $not #x$ }
+      }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let first = 1 + calc.max(0, 3 * degree(0) - 4)
+      let last = calc.max(0, 3 * degree(p) - 4)
+      [
+        *Step 1 -- Source instance.* The rows are #rows.enumerate().map(((j, row)) => $R_#j = {#row.map(str).join($, $)}$).join([, ]). Columns $0, dots, #(p - 1)$ are primary and column #p is secondary.
+
+        *Step 2 -- Encode a primary column.* Column 0 lies in #degree(0) rows and gives #clauses.slice(0, first).map(show-clause).join([, ]).
+
+        *Step 3 -- Encode the secondary column.* Column #p lies in #degree(p) rows and gives only a counter, #clauses.slice(clauses.len() - last).map(show-clause).join([, ]).
+
+        *Step 4 -- Count.* The formula has #gec_sat.target.instance.num_vars variables, #clauses.len() clauses and #total literal occurrences. With $I = #entries$ entries, the bounds are $r + I = #(r + entries)$, $p + 3I = #(p + 3 * entries)$ and $7I = #(7 * entries)$.
+
+        *Step 5 -- Verify a witness.* The first $r$ values $(#fmt-values(gec_sat_sol.source_config))$ select #range(r).filter(j => gec_sat_sol.source_config.at(j)).map(j => $R_#j$).join([ and ]), which cover the columns #range(r).filter(j => gec_sat_sol.source_config.at(j)).map(j => rows.at(j)).flatten().map(str).join([, ]), each once #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  One clause per primary column requires a selected row, and a sequential counter @sinz2005 per column forbids two. For $r$ rows, $p$ primary columns and $I$ row entries, the target has at most $r + I$ variables, $p + 3I$ clauses and $7I$ literal occurrences.
+][
+  _Construction._ Introduce a variable $x_j$ for each row $R_j$. For each column $c$, let $y$ list the variables $x_j$ with $c in R_j$. If $c$ is primary, add the clause $(y_1 or dots or y_(d_c))$, which is empty and hence false when no row contains $c$. For every column add an at-most-one counter on $y$ with its own fresh variables, as in the reduction from Exact Cover by 3-Sets (@thm:ExactCoverBy3Sets-to-Satisfiability). That proof shows that an assignment to $y$ extends to the counter variables iff at most one $y_i$ is true, and that the counter has $d_c - 1$ variables and $3d_c - 4$ binary clauses for $d_c >= 2$, and nothing otherwise.
+
+  _Correctness._ ($arrow.r.double$) Given a solution, set $x_j$ true iff $R_j$ is selected. A primary column has exactly one true $y_i$, so its clause holds. Every column has at most one, so its counter variables can be chosen. Different counters share no fresh variables, so the choices combine. ($arrow.l.double$) In a satisfying assignment every column lies in at most one selected row. The clause of a primary column gives at least one, so exactly one.
+
+  _Size derivation._ The column degrees satisfy $sum_c d_c = I$. The counters use at most $I$ fresh variables and at most $3I$ clauses, besides the $p$ clauses of the primary columns. Those have at most $I$ literal occurrences and the counter clauses two each, for at most $I + 6I = 7I$.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return its first $r$ values, which form a solution by the converse direction. The truth value maps identically.
+]
+
+#let bcsp_sat = load-example("BinaryConstraintSatisfaction", "Satisfiability", source-variant: (k: "KN"), target-variant: (:))
+#let bcsp_sat_sol = bcsp_sat.solutions.at(0)
+#reduction-rule("BinaryConstraintSatisfaction", "Satisfiability",
+  example: true,
+  source-variant: (k: "KN"),
+  target-variant: (:),
+  example-source-variant: (k: "KN"),
+  example-target-variant: (:),
+  example-caption: [$n = #bcsp_sat.source.instance.domain_sizes.len()$ variables, $m = #bcsp_sat.source.instance.conflicts.len()$ conflicts],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(bcsp_sat) + " -o binary-csp.json",
+      "pred reduce binary-csp.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate binary-csp.json --config " + cli-config(bcsp_sat_sol.source_config),
+    )
+
+    #{
+      let source = bcsp_sat.source.instance
+      let clauses = bcsp_sat.target.instance.clauses
+      let total = clauses.map(c => c.literals.len()).sum()
+      let lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let n = source.domain_sizes.len()
+      [
+        *Step 1 -- Source instance.* The domain sizes are $(#source.domain_sizes.map(str).join($, $))$ and the conflicts are #source.conflicts.map(c => $(#c.map(str).join($, $))$).join([, ]).
+
+        *Step 2 -- Give every variable a value.* Numbering the values consecutively gives the domain clauses #clauses.slice(0, n).map(show-clause).join([, ]).
+
+        *Step 3 -- Exclude the conflicts.* These give #clauses.slice(n).map(show-clause).join([, ]). The formula has $D = #bcsp_sat.target.instance.num_vars$ variables, $n + m = #clauses.len()$ clauses and $D + 2m = #total$ literal occurrences.
+
+        *Step 4 -- Verify a witness.* The true variables #range(bcsp_sat_sol.target_config.len()).filter(i => bcsp_sat_sol.target_config.at(i)).map(i => $x_#(i + 1)$).join([, ]) give the values $(#fmt-values(bcsp_sat_sol.source_config))$, which violate no conflict #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  The direct encoding of constraint satisfaction @walsh2000 uses one variable per domain value, without at-most-one clauses. For $n$ variables, $D$ domain values in total and $m$ conflicts, the target has $D$ variables, $n + m$ clauses and $D + 2m$ literal occurrences.
+][
+  _Construction._ For each variable $i$ and value $a < d_i$ introduce $x_(i,a)$. For each $i$ add the domain clause $(x_(i,0) or dots or x_(i,d_i - 1))$. For each conflict $(i, a, j, b)$ add $(not x_(i,a) or not x_(j,b))$. No clause forbids a variable from having several true values.
+
+  _Correctness._ ($arrow.r.double$) Given a solution $v$, set $x_(i,a)$ true exactly when $v_i = a$. Every domain clause holds. If the clause of a conflict failed, both $v_i = a$ and $v_j = b$ would hold, a contradiction. ($arrow.l.double$) Given a satisfying assignment, each domain clause supplies a true value; let $kappa(i)$ be the smallest one. If $kappa$ violated a conflict, both of its variables would be true and its clause would fail. So $kappa$ is a solution.
+
+  _Size derivation._ There is one variable per domain value, one clause per variable and one per conflict. The domain clauses have $D$ literal occurrences in total and the conflict clauses two each. These are equalities for every source instance.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return $kappa$, which the domain clauses make well defined. The truth value maps identically.
+]
+
+#let bcsp3_sat = load-example("BinaryConstraintSatisfaction", "KSatisfiability", source-variant: (k: "K3"), target-variant: (k: "K3"))
+#let bcsp3_sat_sol = bcsp3_sat.solutions.at(0)
+#reduction-rule("BinaryConstraintSatisfaction", "KSatisfiability",
+  example: true,
+  source-variant: (k: "K3"),
+  target-variant: (k: "K3"),
+  example-source-variant: (k: "K3"),
+  example-target-variant: (k: "K3"),
+  example-caption: [$n = #bcsp3_sat.source.instance.domain_sizes.len()$ variables with at most three values, $m = #bcsp3_sat.source.instance.conflicts.len()$ conflicts],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(bcsp3_sat) + " -o binary-csp-3.json",
+      "pred reduce binary-csp-3.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate binary-csp-3.json --config " + cli-config(bcsp3_sat_sol.source_config),
+    )
+
+    #{
+      let source = bcsp3_sat.source.instance
+      let clauses = bcsp3_sat.target.instance.clauses
+      let total = clauses.map(c => c.literals.len()).sum()
+      let lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let n = source.domain_sizes.len()
+      [
+        *Step 1 -- Source instance.* The domain sizes are $(#source.domain_sizes.map(str).join($, $))$ and the conflicts are #source.conflicts.map(c => $(#c.map(str).join($, $))$).join([, ]).
+
+        *Step 2 -- Give every variable a value.* The padded domain clauses are #clauses.slice(0, n).map(show-clause).join([, ]).
+
+        *Step 3 -- Exclude the conflicts.* These give #clauses.slice(n).map(show-clause).join([, ]). The formula has $D = #bcsp3_sat.target.instance.num_vars$ variables, $n + m = #clauses.len()$ clauses and $3n + 3m = #total$ literal positions.
+
+        *Step 4 -- Verify a witness.* The true variables #range(bcsp3_sat_sol.target_config.len()).filter(i => bcsp3_sat_sol.target_config.at(i)).map(i => $x_#(i + 1)$).join([, ]) give the values $(#fmt-values(bcsp3_sat_sol.source_config))$, which violate no conflict #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  With at most three values per variable, every clause of the direct encoding @walsh2000 fits in 3-SAT. For $n$ variables, $D$ domain values in total and $m$ conflicts, the target has $D$ variables, $n + m$ clauses and $3n + 3m$ literal positions.
+][
+  _Construction._ For each variable $i$ and value $a < d_i$ introduce $x_(i,a)$. For each $i$ add the clause of all $x_(i,a)$, and for each conflict $(i, a, j, b)$ add $(not x_(i,a) or not x_(j,b))$. Pad each clause to width three by repeating its last literal. Domains are nonempty, so there is always a literal to repeat, and repetition does not change the truth value of a disjunction.
+
+  _Correctness._ The padded formula has the same satisfying assignments as the unpadded one. ($arrow.r.double$) Given a solution $v$, set $x_(i,a)$ true exactly when $v_i = a$. Every domain clause holds, and a failed conflict clause would mean that $v$ violates that conflict. ($arrow.l.double$) Given a satisfying assignment, let $kappa(i)$ be the smallest true value of variable $i$, which its domain clause supplies. If $kappa$ violated a conflict, both of its variables would be true and its clause would fail. So $kappa$ is a solution.
+
+  _Size derivation._ There is one variable per domain value, one clause per variable and one per conflict, each with three positions. These are equalities for every source instance.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return $kappa$, which the domain clauses make well defined. The truth value maps identically.
+]
+
+#let bcsp2_sat = load-example("BinaryConstraintSatisfaction", "KSatisfiability", source-variant: (k: "K2"), target-variant: (k: "K2"))
+#let bcsp2_sat_sol = bcsp2_sat.solutions.at(0)
+#reduction-rule("BinaryConstraintSatisfaction", "KSatisfiability",
+  example: true,
+  source-variant: (k: "K2"),
+  target-variant: (k: "K2"),
+  example-source-variant: (k: "K2"),
+  example-target-variant: (k: "K2"),
+  example-caption: [$n = #bcsp2_sat.source.instance.domain_sizes.len()$ variables with at most two values, $m = #bcsp2_sat.source.instance.conflicts.len()$ conflicts],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(bcsp2_sat) + " -o binary-csp-2.json",
+      "pred reduce binary-csp-2.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate binary-csp-2.json --config " + cli-config(bcsp2_sat_sol.source_config),
+    )
+
+    #{
+      let source = bcsp2_sat.source.instance
+      let clauses = bcsp2_sat.target.instance.clauses
+      let total = clauses.map(c => c.literals.len()).sum()
+      let lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      [
+        *Step 1 -- Source instance.* The domain sizes are $(#source.domain_sizes.map(str).join($, $))$ and the conflicts are #source.conflicts.map(c => $(#c.map(str).join($, $))$).join([, ]).
+
+        *Step 2 -- Fix the single-value variables, then exclude the conflicts.* The clauses are #clauses.map(show-clause).join([, ]).
+
+        *Step 3 -- Count.* The formula has #bcsp2_sat.target.instance.num_vars variables, #clauses.len() clauses and #total literal positions.
+
+        *Step 4 -- Verify a witness.* The assignment $(#fmt-values(bcsp2_sat_sol.target_config))$ gives the values $(#fmt-values(bcsp2_sat_sol.source_config))$, which violate no conflict #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  With at most two values per variable, one Boolean variable holds each value and a conflict is a single 2-literal clause @aspvall1979. For $n$ variables and $m$ conflicts, the target has $n$ variables, at most $n + m$ clauses and at most $2n + 2m$ literal positions.
+][
+  _Construction._ Use one variable $x_i$ per source variable, true for value 1. Write $[i != a]$ for the literal $x_i$ if $a = 0$ and $not x_i$ if $a = 1$. For each variable with a single value add $(not x_i or not x_i)$. For each conflict $(i, a, j, b)$ add $([i != a] or [j != b])$.
+
+  _Correctness._ Fix an assignment and let $v$ be the values read from it. The clause of a single-value variable holds iff $v_i = 0$, and the clause of a conflict holds iff $v_i != a$ or $v_j != b$. ($arrow.r.double$) If $v$ is a solution, all clauses hold. ($arrow.l.double$) If all clauses hold, $v$ respects every domain and violates no conflict. So the solutions are exactly the satisfying assignments.
+
+  _Size derivation._ There is one variable per source variable, one clause per conflict and one per single-value variable, of which there are at most $n$. Every clause has two positions.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise read value 1 for true and 0 for false. The truth value maps identically.
+]
+
+#let horn_sat = load-example("RenamableHorn", "KSatisfiability")
+#let horn_sat_sol = horn_sat.solutions.at(0)
+#reduction-rule("RenamableHorn", "KSatisfiability",
+  example: true,
+  example-target-variant: (k: "K2"),
+  example-caption: [$n = #horn_sat.source.instance.num_vars$ variables, $m = #horn_sat.source.instance.clauses.len()$ clauses],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(horn_sat) + " -o renamable-horn.json",
+      "pred reduce renamable-horn.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate renamable-horn.json --config " + cli-config(horn_sat_sol.source_config),
+    )
+
+    #{
+      let source = horn_sat.source.instance
+      let clauses = horn_sat.target.instance.clauses
+      let total = clauses.map(c => c.literals.len()).sum()
+      let n = source.num_vars
+      let occurrences = source.clauses.map(c => c.literals.len()).sum()
+      let lit(l) = {
+        let v = calc.abs(l)
+        let x = if v <= n { $r_#v$ } else { $s_#(v - n)$ }
+        if l > 0 { x } else { $not #x$ }
+      }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let source-lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+      let first = 3 * source.clauses.at(0).literals.len() - 4
+      [
+        *Step 1 -- Source instance.* The clauses are #source.clauses.map(c => $(#c.literals.map(source-lit).join($or$))$).join([, ]).
+
+        *Step 2 -- Encode one clause.* At most one literal of the first clause may become positive, which gives #clauses.slice(0, first).map(show-clause).join([, ]).
+
+        *Step 3 -- Count.* With the other clauses, the formula has #horn_sat.target.instance.num_vars variables, #clauses.len() clauses and #total literal positions. With $I = #occurrences$ source occurrences, the bounds are $n + I = #(n + occurrences)$, $3I = #(3 * occurrences)$ and $6I = #(6 * occurrences)$.
+
+        *Step 4 -- Verify a witness.* The first $n$ values $(#fmt-values(horn_sat_sol.source_config))$ flip #range(n).filter(i => horn_sat_sol.source_config.at(i)).map(i => $x_#(i + 1)$).join([ and ]), which leaves at most one positive literal in every clause #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  Finding a Horn renaming is a 2-SAT problem @lewis1978, and a counter with auxiliary variables keeps it linear in size @aspvall1980. For $n$ variables and $I$ literal occurrences, the target has at most $n + I$ variables, $3I$ clauses and $6I$ literal positions.
+][
+  _Construction._ Introduce a variable $r_i$ for each source variable, true when it is flipped. For each source clause, let $ell_1, dots, ell_d$ be its distinct literals, and let $y_k = not r_i$ if $ell_k = x_i$ and $y_k = r_i$ if $ell_k = not x_i$. Add an at-most-one counter on $y$ with its own fresh variables, as in the reduction from Exact Cover by 3-Sets (@thm:ExactCoverBy3Sets-to-Satisfiability). All of its clauses have exactly two literals.
+
+  _Correctness._ After the renaming, $x_i$ is positive iff $r_i = 0$ and $not x_i$ is positive iff $r_i = 1$, so $ell_k$ becomes positive iff $y_k$ is true. A renaming keeps distinct literals distinct, so the number of true $y_k$ is the number of distinct positive literals in the renamed clause. ($arrow.r.double$) Given a solution, every clause has at most one true $y_k$, so its counter variables can be chosen, independently for each clause. ($arrow.l.double$) A satisfying assignment has at most one true $y_k$ per clause, so every renamed clause is Horn.
+
+  _Size derivation._ A clause with $d$ distinct literals adds at most $d$ variables and $3d$ clauses, and the values of $d$ sum to at most $I$. Every target clause has two positions.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return its first $n$ values, which form a solution by the converse direction. The truth value maps identically.
 ]
 
 #let k2_sat = load-example("KColoring", "KSatisfiability", source-variant: (graph: "SimpleGraph", k: "K2"), target-variant: (k: "K2"))

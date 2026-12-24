@@ -21,7 +21,7 @@ pub use decision::Decision;
 pub use formula::{
     CNFClause, CircuitSAT, KSatisfiability, Maximum2Satisfiability, NAESatisfiability,
     NonTautology, OneInThreeSatisfiability, Planar3Satisfiability, QuantifiedBooleanFormulas,
-    Quantifier, Satisfiability,
+    Quantifier, RenamableHorn, Satisfiability,
 };
 pub use graph::{
     AcyclicPartition, BalancedCompleteBipartiteSubgraph, BicliqueCover, BiconnectivityAugmentation,
@@ -47,12 +47,13 @@ pub use graph::{
 };
 pub use misc::PartiallyOrderedKnapsack;
 pub use misc::{
-    AdditionalKey, Betweenness, BinPacking, CapacityAssignment, CbqRelation, Clustering,
-    ConjunctiveBooleanQuery, ConjunctiveQueryFoldability, ConsistencyOfDatabaseFrequencyTables,
-    CosineProductIntegration, CyclicOrdering, DynamicStorageAllocation, EnsembleComputation,
-    ExpectedRetrievalCost, Factoring, FeasibleRegisterAssignment, FlowShopScheduling,
-    GroupingBySwapping, IntExpr, IntegerExpressionMembership, JobShopScheduling, Knapsack,
-    KthLargestMTuple, LongestCommonSubsequence, MaximumLikelihoodRanking, MinimumAxiomSet,
+    AdditionalKey, Betweenness, BinPacking, BinaryConstraintSatisfaction, CapacityAssignment,
+    CbqRelation, Clustering, ConjunctiveBooleanQuery, ConjunctiveQueryFoldability,
+    ConsistencyOfDatabaseFrequencyTables, CosineProductIntegration, CyclicOrdering,
+    DynamicStorageAllocation, EnsembleComputation, ExpectedRetrievalCost, Factoring,
+    FeasibleRegisterAssignment, FlowShopScheduling, GroupingBySwapping, IntExpr,
+    IntegerExpressionMembership, JobShopScheduling, Knapsack, KthLargestMTuple,
+    LongestCommonSubsequence, MaximumLikelihoodRanking, MinimumAxiomSet,
     MinimumCodeGenerationOneRegister, MinimumCodeGenerationParallelAssignments,
     MinimumCodeGenerationUnlimitedRegisters, MinimumDecisionTree, MinimumDisjunctiveNormalForm,
     MinimumExternalMacroDataCompression, MinimumFaultDetectionTestSet,
@@ -71,8 +72,8 @@ pub use misc::{
     SubsetSum, SumOfSquaresPartition, Term, ThreePartition, TimetableDesign,
 };
 pub use set::{
-    ComparativeContainment, ConsecutiveSets, ExactCoverBy3Sets, IntegerKnapsack, MaximumSetPacking,
-    MinimumCardinalityKey, MinimumHittingSet, MinimumSetCovering, PrimeAttributeName,
-    RootedTreeStorageAssignment, SetBasis, SetSplitting, ThreeDimensionalMatching,
-    TwoDimensionalConsecutiveSets,
+    ComparativeContainment, ConsecutiveSets, ExactCoverBy3Sets, GeneralizedExactCover,
+    IntegerKnapsack, MaximumSetPacking, MinimumCardinalityKey, MinimumHittingSet,
+    MinimumSetCovering, PrimeAttributeName, RootedTreeStorageAssignment, SetBasis, SetSplitting,
+    ThreeDimensionalMatching, TwoDimensionalConsecutiveSets,
 };

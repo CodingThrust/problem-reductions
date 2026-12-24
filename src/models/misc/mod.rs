@@ -3,6 +3,7 @@
 //! Problems with unique input structures that don't fit other categories:
 //! - [`AdditionalKey`]: Determine whether a relational schema has an additional candidate key
 //! - [`Betweenness`]: Find a linear ordering satisfying betweenness constraints on triples
+//! - [`BinaryConstraintSatisfaction`]: Choose values from finite domains avoiding forbidden pairs
 //! - [`BinPacking`]: Bin Packing (minimize bins)
 //! - [`Clustering`]: Partition elements into bounded-diameter clusters
 //! - [`ClosestString`]: Find a center string minimizing the maximum Hamming distance to a set of equal-length input strings
@@ -116,6 +117,7 @@ pub(crate) fn lehmer_dims(n: usize) -> Vec<usize> {
     (0..n).rev().map(|i| i + 1).collect()
 }
 mod bin_packing;
+mod binary_constraint_satisfaction;
 mod boyce_codd_normal_form_violation;
 mod capacity_assignment;
 pub(crate) mod closest_string;
@@ -190,6 +192,7 @@ mod timetable_design;
 pub use additional_key::AdditionalKey;
 pub use betweenness::Betweenness;
 pub use bin_packing::BinPacking;
+pub use binary_constraint_satisfaction::BinaryConstraintSatisfaction;
 pub use boyce_codd_normal_form_violation::BoyceCoddNormalFormViolation;
 pub use capacity_assignment::CapacityAssignment;
 pub use closest_string::ClosestString;
@@ -310,6 +313,7 @@ pub(crate) fn canonical_model_example_specs() -> Vec<crate::example_db::specs::M
     specs.extend(sequencing_with_release_times_and_deadlines::canonical_model_example_specs());
     specs.extend(flow_shop_scheduling::canonical_model_example_specs());
     specs.extend(bin_packing::canonical_model_example_specs());
+    specs.extend(binary_constraint_satisfaction::canonical_model_example_specs());
     specs.extend(knapsack::canonical_model_example_specs());
     specs.extend(integer_expression_membership::canonical_model_example_specs());
     specs.extend(subset_product::canonical_model_example_specs());
