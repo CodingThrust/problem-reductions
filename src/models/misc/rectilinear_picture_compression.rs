@@ -203,29 +203,16 @@ impl RectilinearPictureCompression {
                     continue;
                 }
                 // Find the rightmost column from c1 that is all-1 in row r1.
-                let mut c_max = n;
-                for c in c1..n {
-                    if !self.matrix[r1][c] {
-                        c_max = c;
-                        break;
-                    }
-                }
+                let c_max = (c1..n).find(|&c| !self.matrix[r1][c]).unwrap_or(n);
                 // Extend downward row by row, narrowing column range.
                 let mut c_end = c_max; // exclusive upper bound on columns
-                for r2 in r1..m {
+                for (r2, row) in self.matrix.iter().enumerate().skip(r1) {
                     // Narrow c_end based on row r2.
-                    let mut new_c_end = c1;
-                    for c in c1..c_end {
-                        if self.matrix[r2][c] {
-                            new_c_end = c + 1;
-                        } else {
-                            break;
-                        }
-                    }
-                    if new_c_end <= c1 {
+                    let width = row[c1..c_end].iter().take_while(|&&cell| cell).count();
+                    if width == 0 {
                         break;
                     }
-                    c_end = new_c_end;
+                    c_end = c1 + width;
                     candidates.push((r1, c1, r2, c_end - 1));
                 }
             }
