@@ -642,7 +642,7 @@
 #let format-parameter-contract(fields) = {
   let parts = fields.map(o => {
     if o.contract == "exact" { raw(o.field + " = " + o.formula) }
-    else if o.contract == "bound-only" { raw(o.field + " <= " + o.formula) }
+    else if o.contract == "upper_bound" { raw(o.field + " <= " + o.formula) }
     else { raw(o.field + " unavailable: " + o.reason) }
   })
   [_Parameter contract:_ #parts.join(", ").]
@@ -13342,6 +13342,46 @@ These constructions use the checked sparse penalty and extraction contracts abov
   _Size._ Three input bits determine a tuple, so a cell has at most $8$ vertices and $28$ internal edges, and each of its at most two later neighbors adds at most $64$ edges. This gives at most $8 n B$ vertices and $156 n B$ edges.
 
   _Numbering._ The library numbers the vertices cell by cell in this order. Call a vertex live from its own step until the step of its last neighbor. While cell $(i, j)$ is processed, a live vertex lies in cells $(i, 0), dots, (i, j)$ or $(i-1, j), dots, (i-1, B-1)$: all other earlier cells have had every neighbor processed. These are at most $B + 1$ cells, so at most $8(B + 1)$ vertices are live. Passed to the #link(<thm:MaximumIndependentSet-to-KingsSubgraph>)[King's subgraph mapping], this order gives at most $(32 B + 38)(32 n B + 2)$ grid sites. The registered rule chooses its own order, so this bound is not registered.
+]
+
+#let ss_kmis = load-example("SubsetSum", "MaximumIndependentSet")
+#let ss_kmis_sol = ss_kmis.solutions.at(0)
+#reduction-rule("SubsetSum", "MaximumIndependentSet",
+  example: true,
+  example-caption: [Sizes $(#fmt-values(ss_kmis.source.instance.sizes))$ and target $T = #ss_kmis.source.instance.target$],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(ss_kmis) + " -o subsetsum.json",
+      "pred path " + problem-spec(ss_kmis.source) + " " + problem-spec(ss_kmis.target) + " --limit 1 -o paths.json",
+      "jq '.paths[0]' paths.json > route.json",
+      "pred reduce subsetsum.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+    )
+    *Example.* With two items the comparator applies. Here $B = 2$ and $W = 19$, so the two cycles have $2 W + 2 = 40$ sites each and the threshold is $K = 40$. The target has #ss_kmis.target.instance.graph.positions.len() sites. The witness selects #ss_kmis_sol.target_config.filter(x => x).len() of them, so both cycles alternate, and it decodes to $(#fmt-values(ss_kmis_sol.source_config))$, selecting the size $2 = T$ #sym.checkmark.
+  ],
+)[
+  A ripple-carry adder array is laid out directly on the grid with four gadgets and wire paths, one cell per item bit. The unit-weight King's subgraph has $O(n B)$ sites and a threshold $K$ with $alpha <= K$, and $alpha = K$ exactly when a subset sums to $T$. The copy-line route of @nguyen2023 needs $Theta(n B^2)$ sites for the same adder array in row-major order.
+][
+  _Pieces._ A _piece_ is a set of sites in which each non-pin site carries two points and each pin one point; its _bound_ $beta$ is the largest number of points on an independent set of the piece. The gadgets are, with `o` a non-pin site, a letter a pin, and rows listed top to bottom:
+  #align(center, grid(columns: 4, column-gutter: 2em, align: top,
+    raw(".......C.\nAooo...o.\n....ooo..\n....o.o..\n..ooo.oo.\nBo...oo.E\n.ooo..oo.\n.o..oo..F\n..D......"),
+    raw("........\n.o...o..\nA.ooo.oB\n..o.o.o.\n.o.oo.o.\n..oooo..\n..C..D.."),
+    raw("..C..\nAoooB\n.ooo.\n..D.."),
+    raw(".C.\nA.B\n.D."),
+  ))
+  Writing each pin letter for its occupation, the independent sets attaining the bound are exactly those with: full adder ($beta = 24$) $E = F$ and $A + B + (1 - C) = (1 - D) + 2E$; parity gadget ($beta = 15$) $A + B + C + D$ odd; crossing ($beta = 5$) $A = B$ and $C = 1 - D$; tap ($beta = 2$) $A = B$ and $C = D = 1 - A$. Exhaustive enumeration of the at most $2^6$ pin patterns verifies this, and every other pattern scores at most $beta - 1$. A _wire edge_ is two adjacent pins ($beta = 1$, exactly one occupied), so a path of $k$ wire edges makes its ends equal iff $k$ is even. A _terminal_ $b in {0, 1}$ is one pin with $b$ points; for $b = 0$ the site is deleted.
+
+  _Construction ($n >= 3$)._ Let $B$ be the least width with all $a_i, T < 2^B$, and let $a_(i,j)$, $T_j$ be their bits. Cell $(i, j)$ is translated by $(20 j, 28 i)$, with $y$ downward. It contains a full adder at $(0, 0)$, a parity gadget at $(-10, -12)$, crossings at $(5, -11)$ and $(5, -4)$, a crossing at $(1, 10)$ unless $i = n - 1$, a crossing at $(-10, -4)$ unless $j = 0$, and a tap at $(-5, -4)$ if $a_(i,j) = 1$ (coordinates are top-left corners). Wire paths connect: $D$ of cell $(i - 1, j)$ to $C$ (11 edges, 3 crossings traversed vertically, so the occupations agree); $F$ of cell $(i, j - 1)$ to $B$ (12 edges); $E$ of cell $(i, j - 1)$ to the parity input $C$ (9 edges, one vertical crossing); tap $D$ to the adder input $A$ (5 edges); tap $C$ to the parity input $D$ (2 edges); the parity output $B$ of cell $(i, j - 1)$ to the parity input $A$ (9 edges, one crossing traversed horizontally). The selection strand of row $i$ runs at $y = 28 i - 3$ through the taps (a two-edge path replaces a missing tap) and closes through a return strand at $y = 28 i + 11$; counting horizontal crossings as four edges and taps as two, this loop has even length $40 B + 32$. The parity connections and turns at the array's sides, alternately right and left, form one path through all parity gadgets. Terminals $0$ fix the sum pin $(7, -11)$ of row $0$, the carry input $B$ and parity input $C$ of column $0$, both carry outputs $E, F$ of column $B - 1$, the adder input $A$ and parity input $D$ of cells with $a_(i,j) = 0$, and the start of the parity path. Terminals fix $D$ of row $n - 1$ to $1 - T_j$ and the end $p$ of the parity path to $e = d mod 2$, where $d$ is the sum of all other bounds. The target is the King's subgraph on all non-deleted sites, and $K = (d + e) / 2$. Item $i$ is read at $r_i = (-10, 28 i - 3)$.
+
+  _Construction ($n <= 2$)._ For $n = 0$ the target is empty and $K = [T > 0]$. Otherwise append $a_1 = 0$ if $n = 1$ and let $W = 6(B + 1) + 1$. The upper cycle has sites $(x, -2)$ and $(x, 0)$ for $1 <= x <= W$ and $(0, -1)$, $(W + 1, -1)$; the lower cycle is its mirror image at $y = 5, 3, 4$. In column $x = 2 + 6 j + r$ with $0 <= j <= B$ and $r in {0, 1, 3, 4}$, let $pi = x mod 2$; the upper site $(x, 0)$ moves to $(x, 1)$ if bit $j$ of $pi a_0$ equals $[r >= 3]$, and the lower site $(x, 3)$ moves to $(x, 2)$ if bit $j$ of $(T - pi a_1) mod 2^(B+1)$ differs from $[r >= 3]$. Then $K = 2W + 2$ and item $i$ is read at $r_i = (1, 3 i)$.
+
+  _Correctness ($n >= 3$)._ Every site receives exactly two points from the pieces, and every King's edge between two sites lies inside one piece; both hold by the cell structure, since cells touch only neighboring cells and the data-dependent tap region lies inside its cell, and they are checked on every $2 times 2$ window of cell types. Hence for an independent set $S$, $2|S|$ equals the total score of $S$ on the pieces, which is at most $2K$; so $alpha <= K$, and $|S| = K$ forces every piece to its bound. ($arrow.l.double$) If $|S| = K$, every selection loop alternates, so $x_i = 1 - [r_i in S]$ is well defined and the adder input of cell $(i, j)$ equals $a_(i,j) x_i$. With $c_(i,j)$ the occupation of the carry input pin $B$ of cell $(i, j)$ and $s_(i,j)$ one minus that of its pin $D$, the adder relation reads $s_(i-1,j) + a_(i,j) x_i + c_(i,j) = s_(i,j) + 2 c_(i,j+1)$, with $s_(-1,j) = 0$, $c_(i,0) = c_(i,B) = 0$ and $s_(n-1,j) = T_j$ by the terminals. Weighting row $i$ by $2^j$ cancels the carries, so each row adds $a_i x_i$, and $sum_i a_i x_i = T$. ($arrow.r.double$) Given a solution, the prefix sums stay below $2^B$, so ripple-carry addition assigns every sum and carry with all final carries $0$. Assign the pins accordingly and propagate the parity path from its first pin; every piece except the last terminal then has an independent set at its bound with these pins. Their union $S'$ satisfies $2|S'| - [p in S'] = d$, because $p$ alone receives one point from these pieces, so $[p in S'] = e$ and the last terminal holds too. The union is independent because every edge lies in a piece, and it has $K$ sites.
+
+  _Correctness ($n <= 2$)._ Each cycle has $W + 1$ independent sites at most, attained only by its two alternating sets, so $alpha <= K$. The only edges between the cycles join moved sites $(x, 1)$ and $(x', 2)$ with $|x - x'| <= 1$, which lie in the same half of one window. The upper cycle in phase $x_0 = [r_0 in S]$ occupies the facing sites of parity $x_0$, governed by $a_0 x_0$; the lower cycle in phase $x_1$ those governed by $T - a_1 x_1$. In the first half of window $j$ both occupied facing sites are moved, hence adjacent, iff bit $j$ of $a_0 x_0$ is $0$ and of $T - a_1 x_1$ is $1$; in the second half iff they are $1$ and $0$. So the phases extend to $K$ sites iff $a_0 x_0 equiv T - a_1 x_1$ modulo $2^(B+1)$, which is equality since $|a_0 x_0 + a_1 x_1 - T| < 2^(B+1)$.
+
+  _Solution extraction._ Require an independent set of size $K$; select item $i$ iff $r_i$ is unoccupied ($n >= 3$) or occupied ($n <= 2$).
+
+  _Size._ For $n >= 3$ the target has exactly $147 n B - 10 B + 4 n + 8 w + L - 1 - h + e$ sites, where $w$ and $h$ count the one bits of the sizes and of $T$ and $L = 40 floor(n / 2) + 38 floor((n - 1) / 2)$: the pieces contribute their non-pin sites plus half their pins ($28$, $19$, $8$, $2$ for the four gadgets, $1$ per wire edge), and deleted terminals remove sites. For $n <= 2$ it has $24 B + 32$ sites. Both are at most $155 n B + 43 n + 24 B + 32$, and a King's subgraph has at most four edges per site.
 ]
 
 #let sq_mis = load-example("SquareTiling", "DecisionMaximumIndependentSet")

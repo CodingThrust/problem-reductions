@@ -214,6 +214,15 @@ where
     S: crate::traits::Problem + 'static,
     S: crate::registry::DynProblem,
 {
+    solve_through_kings_avoiding(source, &[])
+}
+
+/// As [`solve_through_kings`], over paths that visit none of the `avoid` problems.
+fn solve_through_kings_avoiding<S>(source: &S, avoid: &[&str]) -> (Vec<String>, Option<String>)
+where
+    S: crate::traits::Problem + 'static,
+    S: crate::registry::DynProblem,
+{
     use crate::rules::ReductionGraph;
     use crate::solvers::SolveOutcome;
     use crate::traits::Problem;
@@ -229,6 +238,11 @@ where
             200,
         )
         .into_iter()
+        .filter(|path| {
+            path.steps
+                .iter()
+                .all(|step| !avoid.contains(&step.name.as_str()))
+        })
         .min_by_key(|path| path.steps.len())
         .expect("a composed path must exist");
     let chain = graph.reduce_along_path(&path, source).unwrap().unwrap();
@@ -279,8 +293,9 @@ fn test_sources_solve_through_kings_one_by_composition() {
     let no_colors = KColoring::<KN, _>::with_k(SimpleGraph::new(2, vec![]), 0);
     assert_eq!(solve_through_kings(&no_colors).1, None);
 
+    // Subset Sum has a direct rule to King's MIS.
     let (path, value) = solve_through_kings(&SubsetSum::new(vec![1u32, 2], 2u32));
-    assert_eq!((path.len(), value), (4, yes.clone()));
+    assert_eq!((path.len(), value), (2, yes.clone()));
     assert_eq!(
         solve_through_kings(&SubsetSum::new(vec![2u32], 3u32)).1,
         None
@@ -303,11 +318,14 @@ fn test_sources_solve_through_kings_one_by_composition() {
     assert_eq!(solve_through_kings(&tiling(vec![(0, 0, 0, 1)])).1, None);
 
     let planar = |n, clauses: &[&[i64]]| Planar3Satisfiability::new(n, cnf(clauses));
-    let (path, value) = solve_through_kings(&planar(3, &[&[1, 2, 3], &[-1, -2, 3]]));
+    // The route through SubsetSum is as short, but its digit encoding gives a large
+    // unit-weight grid; test the composition through MIS instead.
+    let planar_kings = |formula| solve_through_kings_avoiding(&formula, &["SubsetSum"]);
+    let (path, value) = planar_kings(planar(3, &[&[1, 2, 3], &[-1, -2, 3]]));
     assert_eq!(path[1], "KSatisfiability");
     assert_eq!(value, yes);
     assert_eq!(
-        solve_through_kings(&planar(1, &[&[1, 1, 1], &[-1, -1, -1]])).1,
+        planar_kings(planar(1, &[&[1, 1, 1], &[-1, -1, -1]])).1,
         None
     );
 }

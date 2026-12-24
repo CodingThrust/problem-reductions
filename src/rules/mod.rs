@@ -180,6 +180,7 @@ pub(crate) mod squaretiling_maximumindependentset;
 mod steinertree_casts;
 pub(crate) mod subsetsum_closestvectorproblem;
 pub(crate) mod subsetsum_integerexpressionmembership;
+pub(crate) mod subsetsum_kings_maximumindependentset;
 pub(crate) mod subsetsum_maximumindependentset;
 pub(crate) mod subsetsum_partition;
 #[cfg(test)]
@@ -525,6 +526,7 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     specs.extend(squaretiling_maximumindependentset::canonical_rule_example_specs());
     specs.extend(subsetsum_closestvectorproblem::canonical_rule_example_specs());
     specs.extend(subsetsum_integerexpressionmembership::canonical_rule_example_specs());
+    specs.extend(subsetsum_kings_maximumindependentset::canonical_rule_example_specs());
     specs.extend(subsetsum_maximumindependentset::canonical_rule_example_specs());
     specs.extend(subsetsum_partition::canonical_rule_example_specs());
     specs.extend(travelingsalesman_qubo::canonical_rule_example_specs());
