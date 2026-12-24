@@ -50,16 +50,51 @@ where
     }
 }
 
-/// The McCormick ILP of a QUBO. Its first `num_vars` variables are the QUBO's, and
-/// every feasible point has the QUBO's objective value.
-pub(crate) fn linearize_qubo<C>(
+/// The McCormick ILP of a QUBO, for a reduction from `S` to `T`. Its first
+/// `num_vars` variables are the QUBO's, and every feasible point has the QUBO's
+/// objective value.
+///
+/// Requires the sums of all positive and of all negative coefficients to be
+/// representable. Every partial sum of any objective, in any order, then lies
+/// between them, so the source and the target evaluate the same assignments
+/// without overflow although they add the terms in different orders.
+pub(crate) fn linearize_qubo<S, T, C>(
     source: &QUBO<C>,
-) -> Result<ILP<bool, C>, crate::registry::ConstructionError>
+) -> Result<ILP<bool, C>, crate::rules::ReductionError>
 where
+    S: crate::traits::Problem,
+    T: crate::traits::Problem,
     C: ILPCoefficient + crate::variant::VariantParam + From<i8>,
 {
     let n = source.num_vars();
     let entries = source.entries();
+
+    let range_error = |error| match error {
+        crate::types::NumericArithmeticError::IntegerOverflow => {
+            crate::rules::ReductionError::integer_overflow::<S, T>("bounding the QUBO objective")
+        }
+        crate::types::NumericArithmeticError::NonFiniteResult => {
+            crate::rules::ReductionError::non_finite_result::<S, T>("bounding the QUBO objective")
+        }
+    };
+    let zero = C::from(0);
+    entries
+        .iter()
+        .try_fold((zero, zero), |(positive, negative), &(_, _, q)| {
+            Ok((
+                if q > zero {
+                    positive.checked_add_value(q)?
+                } else {
+                    positive
+                },
+                if q < zero {
+                    negative.checked_add_value(q)?
+                } else {
+                    negative
+                },
+            ))
+        })
+        .map_err(range_error)?;
 
     // Non-zero off-diagonal entries (i < j), one auxiliary product variable each
     let off_diag: Vec<(usize, usize, C)> =
@@ -87,6 +122,7 @@ where
     }
 
     ILP::new(total_vars, constraints, objective, ObjectiveSense::Minimize)
+        .map_err(crate::rules::ReductionError::construction::<S, T>)
 }
 
 #[rustfmt::skip]
@@ -105,8 +141,7 @@ macro_rules! impl_qubo_to_ilp {
 
             fn reduce_to(&self) -> Result<Self::Result, crate::rules::ReductionError> {
                 Ok(ReductionQUBOToILP {
-                    target: linearize_qubo(self)
-                        .map_err(<Self as ReduceTo<ILP<bool, $coefficient>>>::target_construction)?,
+                    target: linearize_qubo::<Self, ILP<bool, $coefficient>, _>(self)?,
                     num_original: self.num_vars(),
                 })
             }

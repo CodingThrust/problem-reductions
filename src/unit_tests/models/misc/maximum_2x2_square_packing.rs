@@ -6,13 +6,15 @@ fn test_maximum_2x2_square_packing_creation() {
     let problem = canonical_example();
     assert_eq!((problem.num_rows(), problem.num_cols()), (3, 5));
     assert_eq!(problem.num_positions(), 8);
-    assert_eq!(problem.legal_positions(), vec![0, 1, 2, 5, 6, 7]);
-    assert_eq!(problem.num_anchors(), 6);
-    assert_eq!(problem.position(6), (1, 2));
+    assert_eq!(
+        problem.legal_squares(),
+        vec![(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (1, 3)]
+    );
+    assert_eq!(problem.num_legal_squares(), 6);
     assert_eq!(problem.dimensions(), vec![2; 8]);
     assert_eq!(<Maximum2x2SquarePacking as Problem>::variant(), vec![]);
     assert_eq!(
-        problem.parameters().get("num_anchors"),
+        problem.parameters().get("num_legal_squares"),
         Some(6),
         "{:?}",
         problem.parameters()

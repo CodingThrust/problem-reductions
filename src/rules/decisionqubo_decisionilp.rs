@@ -1,7 +1,9 @@
 //! Reduction from decision QUBO to binary decision ILP.
 //!
 //! Uses the McCormick linearization of [`super::qubo_ilp`]. Every feasible ILP point
-//! has the QUBO's objective value, so the bound carries over unchanged.
+//! has the QUBO's objective value, so the bound carries over unchanged. A QUBO whose
+//! positive or negative coefficients sum past `i64` is rejected, so the two sides
+//! never disagree on which assignments overflow.
 
 use crate::models::algebraic::{ILP, QUBO};
 use crate::models::decision::Decision;
@@ -50,8 +52,7 @@ impl ReduceTo<Decision<ILP<bool>>> for Decision<QUBO<i64>> {
     type Result = ReductionDecisionQUBOToDecisionILP;
 
     fn reduce_to(&self) -> Result<Self::Result, ReductionError> {
-        let target = linearize_qubo(self.inner())
-            .map_err(<Self as ReduceTo<Decision<ILP<bool>>>>::target_construction)?;
+        let target = linearize_qubo::<Self, Decision<ILP<bool>>, _>(self.inner())?;
         Ok(ReductionDecisionQUBOToDecisionILP {
             target: Decision::new(target, *self.bound()),
             num_original: self.inner().num_vars(),

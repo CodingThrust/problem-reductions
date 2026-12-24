@@ -52,21 +52,26 @@ impl crate::rules::AggregateReductionResult for ReductionSquarePackingToKingsMIS
 // Every site has at most eight neighbors.
 #[reduction(transform = {
     exact {
-        num_vertices = "num_anchors",
+        num_vertices = "num_legal_squares",
     },
     upper_bound {
-        num_edges = "4 * num_anchors",
+        num_edges = "4 * num_legal_squares",
     },
 })]
 impl ReduceTo<MaximumIndependentSet<KingsSubgraph, One>> for Maximum2x2SquarePacking {
     type Result = ReductionSquarePackingToKingsMIS;
 
     fn reduce_to(&self) -> Result<Self::Result, crate::rules::ReductionError> {
-        let positions = self.legal_positions();
-        let sites = positions
+        let squares = self.legal_squares();
+        // A legal square needs at least two columns.
+        let width = self.num_cols().saturating_sub(1);
+        let positions = squares
             .iter()
-            .map(|&index| {
-                let (row, column) = self.position(index);
+            .map(|&(row, column)| row * width + column)
+            .collect();
+        let sites = squares
+            .iter()
+            .map(|&(row, column)| {
                 Ok((
                     Self::exact_i64(row, "converting a bitmap row to a site coordinate")?,
                     Self::exact_i64(column, "converting a bitmap column to a site coordinate")?,

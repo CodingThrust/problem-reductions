@@ -11299,13 +11299,14 @@ In all graph problems below, $G = (V, E)$ denotes an undirected graph with $|V| 
   let x = load-model-example("Maximum2x2SquarePacking")
   let grid = x.instance.grid
   let config = x.optimal_config
+  let legal = range(grid.len() - 1).map(r => range(grid.at(0).len() - 1).filter(c => grid.at(r).at(c) and grid.at(r).at(c + 1) and grid.at(r + 1).at(c) and grid.at(r + 1).at(c + 1)).map(c => (r, c))).flatten().chunks(2)
   [
     #problem-def("Maximum2x2SquarePacking")[
       Given an $H times W$ bitmap $M$ with $M_(r,c) in {0, 1}$, a _square_ at position $(r, c)$, $0 <= r < H - 1$, $0 <= c < W - 1$, covers the four cells $(r + i, c + j)$ with $i, j in {0, 1}$. Find a largest set of squares that cover only available cells, those with $M = 1$, and pairwise share no cell.
     ][
       Packing $2 times 2$ squares in a region of the grid models placing nonoverlapping copies of a fixed pattern, for example atoms or image matches on a lattice. Packing unit squares in a simple polygon is NP-hard even for orthogonally convex grid polygons, in the $2 times 2$ form on the unit grid @abrahamsen2024. Two squares overlap exactly when both coordinates of their corners differ by at most one, so the problem is maximum independent set on the King's subgraph of the legal positions, and exact algorithms for that problem apply.
 
-      *Example.* The bitmap has rows #grid.map(row => row.map(c => if c {"1"} else {"0"}).join()).join(", "). Of its $#((grid.len() - 1) * (grid.at(0).len() - 1))$ positions, the six at $(0, 0)$, $(0, 1)$, $(0, 2)$, $(1, 1)$, $(1, 2)$, $(1, 3)$ are legal. Every square covers two cells of row 1, which has only five, so no three squares are disjoint. The witness $(#fmt-values(config))$ places squares at $(0, 0)$ and $(1, 2)$, which is optimal with value $2$.
+      *Example.* The bitmap has rows #grid.map(row => row.map(c => if c {"1"} else {"0"}).join()).join(", "). Of its $#((grid.len() - 1) * (grid.at(0).len() - 1))$ positions, the #legal.len() at #legal.map(p => $(#p.at(0), #p.at(1))$).join(", ") are legal. Every square covers two cells of row 1, which has only five, so no #(x.optimal_value + 1) squares are disjoint. The witness $(#fmt-values(config))$ places squares at $(0, 0)$ and $(1, 2)$, which is optimal with value $#x.optimal_value$.
 
       #pred-commands(
         "pred create --example Maximum2x2SquarePacking -o packing.json",
@@ -13096,6 +13097,8 @@ _Solution extraction and bounds._ Decode a string permutation, concatenate with 
   _Correctness._ ($arrow.r.double$) For binary $x_i, x_j$, the three McCormick inequalities are tight: $y_(i j) = x_i x_j$ is the unique feasible value. Hence the ILP objective equals $bold(x)^top Q bold(x)$, and any ILP minimizer is a QUBO minimizer. ($arrow.l.double$) Given a QUBO minimizer $bold(x)^*$, setting $y_(i j) = x_i^* x_j^*$ satisfies all constraints and achieves the same objective value.
 
   _Solution extraction._ Return the first $n$ variables (discard auxiliary $y_(i j)$).
+
+  _Numeric range._ The sum of all positive and the sum of all negative coefficients must be representable; otherwise the reduction reports an overflow or non-finite error. Then every partial sum of the objective, in any order, stays in range, so the source and the target evaluate the same assignments.
 ]
 
 #let dq_di = load-example("DecisionQUBO", "DecisionILP")
@@ -13113,8 +13116,8 @@ _Solution extraction and bounds._ Decode a string permutation, concatenate with 
     )
     *Example.* The source minimizes $-x_0 - x_1 - x_2 + 2 x_0 x_1 + 2 x_1 x_2$ and asks for a value of at most #dq_di.source.instance.bound.
     The target has #dq_di.target.instance.inner.variables.len() variables, the last two being the products, and #dq_di.target.instance.inner.constraints.len() constraints.
-    The assignment $bold(x) = (1, 0, 1)$ makes both products zero and has value $-2$, so its target witness is $(#fmt-values(dq_di_sol.target_config))$.
-    With bound $-3$ the answer is NO: choosing $x_1$ and any other variable adds $2$, so no assignment goes below $-2$.
+    The assignment $bold(x) = (#fmt-values(dq_di_sol.source_config.map(b => if b {1} else {0})))$ makes both products zero and has value $#dq_di.source.instance.bound$, so its target witness is $(#fmt-values(dq_di_sol.target_config))$.
+    With bound $#(dq_di.source.instance.bound - 1)$ the answer is NO: choosing $x_1$ and any other variable adds $2$, so no assignment goes below $#dq_di.source.instance.bound$.
   ],
 )[
   Asks whether a QUBO with integer coefficients has an assignment of value at most $B$. The McCormick linearization that turns QUBO into an integer program keeps the objective value of every assignment, so the same bound $B$ serves the integer program.
@@ -13129,7 +13132,7 @@ _Solution extraction and bounds._ Decode a string permutation, concatenate with 
 
   _Size._ The target has $n + m$ variables, $3m$ constraints, $7m$ nonzeros, and constraint coefficients and right-hand sides of magnitude at most $1$.
 
-  _Integer range._ Objective sums use checked 64-bit arithmetic. A sum that leaves this range is reported as an error, both when an assignment is evaluated and when the target is reduced further to Satisfiability. It never becomes a NO answer.
+  _Integer range._ The source and the target add the same terms in different orders, so a checked partial sum could overflow on one side only. The reduction therefore requires the sum $P$ of all positive coefficients and the sum $N$ of all negative ones to fit in 64 bits, and reports an overflow error otherwise. Every partial sum of every assignment, in any order, lies in $[N, P]$, so both sides evaluate every assignment without overflow. The next step, to Satisfiability, accepts the same range. An overflow is never reported as a NO answer.
 ]
 
 #let cs_ilp = load-example("CircuitSAT", "ILP")
@@ -17576,7 +17579,7 @@ The following reductions to Integer Linear Programming are straightforward formu
     #kings-ilp.target.instance.constraints.map(c => ${#c.terms.map(t => str(t.at(0))).join(", ")}$).join(", ").
     The first three join the center site $(1, 1)$ to two sides of the plus shape, and the last
     also contains the corner site $(2, 2)$. The center is adjacent to every other site, so an
-    independent set is either the center alone, of weight $9$, or avoids it; without the center the best weight is $3 + 5 = 8$.
+    independent set is either the center alone, of weight $#kings-ilp.source.instance.weights.at(2)$, or avoids it; without the center the best weight is $#kings-ilp.source.instance.weights.at(1) + #kings-ilp.source.instance.weights.at(5)$, from the sites $(1, 0)$ and $(2, 2)$.
     The stored optimum is $bold(x) = (#fmt-values(kings-ilp-sol.source_config))$.
   ],
 )[

@@ -24,8 +24,8 @@ fn test_maximum2x2squarepacking_to_maximumindependentset_closed_loop() {
         let source = bitmap(mask);
         let reduction = reduce(&source);
         let target = ReductionResult::target_problem(&reduction);
-        assert_eq!(target.num_vertices(), source.num_anchors());
-        assert!(target.num_edges() <= 4 * source.num_anchors());
+        assert_eq!(target.num_vertices(), source.num_legal_squares());
+        assert!(target.num_edges() <= 4 * source.num_legal_squares());
 
         let optimum = source
             .evaluate(&BruteForce::new().solve(&source).unwrap().unwrap())

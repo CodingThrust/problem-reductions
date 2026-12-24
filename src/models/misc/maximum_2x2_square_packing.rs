@@ -113,30 +113,33 @@ impl Maximum2x2SquarePacking {
         self.num_rows().saturating_sub(1) * self.num_cols().saturating_sub(1)
     }
 
-    /// The top-left cell of the square at a position index.
-    pub fn position(&self, index: usize) -> (usize, usize) {
+    /// The top-left cell of the square at a position index below `num_positions()`.
+    fn position(&self, index: usize) -> (usize, usize) {
         let width = self.num_cols().saturating_sub(1);
         (index / width, index % width)
     }
 
-    /// Whether the square at a position index covers four available cells.
-    pub fn is_legal(&self, index: usize) -> bool {
+    /// Whether the square at a position index below `num_positions()` covers four
+    /// available cells.
+    fn is_legal(&self, index: usize) -> bool {
         let (row, column) = self.position(index);
         self.grid[row..=row + 1]
             .iter()
             .all(|cells| cells[column] && cells[column + 1])
     }
 
-    /// Position indices of the squares that cover four available cells, in row-major order.
-    pub fn legal_positions(&self) -> Vec<usize> {
+    /// Top-left cells of the squares that cover four available cells, in row-major
+    /// order. The square at `(r, c)` has position index `r * (num_cols() - 1) + c`.
+    pub fn legal_squares(&self) -> Vec<(usize, usize)> {
         (0..self.num_positions())
             .filter(|&index| self.is_legal(index))
+            .map(|index| self.position(index))
             .collect()
     }
 
     /// Number of squares that cover four available cells.
-    pub fn num_anchors(&self) -> usize {
-        self.legal_positions().len()
+    pub fn num_legal_squares(&self) -> usize {
+        self.legal_squares().len()
     }
 }
 
@@ -146,7 +149,7 @@ impl Problem for Maximum2x2SquarePacking {
     type Value = Max<i64>;
 
     crate::problem_parameters![
-        ("num_anchors", num_anchors),
+        ("num_legal_squares", num_legal_squares),
         ("num_cols", num_cols),
         ("num_rows", num_rows),
     ];
@@ -196,9 +199,9 @@ impl crate::solvers::BruteForceProblem for Maximum2x2SquarePacking {
     }
 }
 
-// Exact through the bijection with MIS on a King's subgraph of `num_anchors` sites.
+// Exact through the bijection with MIS on a King's subgraph of `num_legal_squares` sites.
 crate::declare_variants! {
-    default Maximum2x2SquarePacking => "2^sqrt(num_anchors)",
+    default Maximum2x2SquarePacking => "2^sqrt(num_legal_squares)",
 }
 
 crate::register_brute_force! {

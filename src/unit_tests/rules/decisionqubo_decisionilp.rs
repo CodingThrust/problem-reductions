@@ -80,16 +80,77 @@ fn test_decisionqubo_to_decisionilp_rejects_invalid_witnesses() {
 }
 
 #[test]
-fn test_decisionqubo_overflow_is_an_error_not_a_no_answer() {
-    // x = (1, 1) sums past i64. The linearization is still well defined, but the
-    // next step cannot bound its arithmetic and must say so.
-    let source = decision(2, vec![(0, 0, i64::MAX), (1, 1, 1)], 0);
-    assert!(source.evaluate(&vec![true, true]).is_err());
+fn test_decisionqubo_to_decisionilp_larger_qubos() {
+    // Sampled 4-variable QUBOs with up to six products, against brute force.
+    let mut state = 0x9e37_79b9_u64;
+    let mut next = |range: i64| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        i64::try_from(state >> 33).unwrap() % range
+    };
+    for _ in 0..150 {
+        let mut entries = vec![];
+        for i in 0..4 {
+            for j in i..4 {
+                let q = next(7) - 3;
+                if next(3) > 0 {
+                    entries.push((i, j, q));
+                }
+            }
+        }
+        let source = decision(4, entries, next(9) - 6);
+        let reduction = reduce(&source);
+        let target = ReductionResult::target_problem(&reduction);
+        let expected = BruteForce::new().solve(&source).unwrap();
+        let witness = BruteForce::new().solve(target).unwrap();
+        assert_eq!(expected.is_some(), witness.is_some(), "{source:?}");
+        if let Some(witness) = witness {
+            let decoded = reduction.extract_solution(&witness).unwrap();
+            assert_eq!(source.evaluate(&decoded).unwrap(), Or(true));
+        }
+    }
+}
+
+#[test]
+fn test_decisionqubo_rejects_coefficients_whose_sums_can_overflow() {
+    // The sum of the positive or of the negative coefficients leaves i64. The source
+    // adds terms in a different order from the target, so they could otherwise
+    // overflow on different assignments.
+    for entries in [
+        vec![(0, 0, i64::MAX), (1, 1, 1)],
+        vec![(0, 0, i64::MAX), (0, 1, -1), (1, 1, 1)],
+        vec![(0, 0, i64::MIN + 1), (0, 1, -2), (1, 1, 1)],
+    ] {
+        let source = decision(2, entries, i64::MIN);
+        assert!(matches!(
+            ReduceTo::<Decision<ILP<bool>>>::reduce_to(&source),
+            Err(ReductionError::IntegerOverflow { .. })
+        ));
+        assert!(matches!(
+            ReduceTo::<ILP<bool>>::reduce_to(source.inner()),
+            Err(ReductionError::IntegerOverflow { .. })
+        ));
+    }
+
+    // At the boundary both sums fit, and both sides agree on every assignment.
+    let source = decision(
+        2,
+        vec![(0, 0, i64::MAX - 1), (0, 1, 1), (1, 1, i64::MIN)],
+        -1,
+    );
     let reduction = reduce(&source);
     let target = ReductionResult::target_problem(&reduction);
-    assert!(target.evaluate(&vec![1, 1]).is_err());
-    assert!(matches!(
-        ReduceTo::<Satisfiability>::reduce_to(target),
-        Err(ReductionError::IntegerOverflow { .. })
-    ));
+    for x in [[false, false], [true, false], [false, true], [true, true]] {
+        let product = i64::from(x[0] && x[1]);
+        let point = vec![i64::from(x[0]), i64::from(x[1]), product];
+        assert_eq!(
+            source.evaluate(&x.to_vec()).unwrap(),
+            target.evaluate(&point).unwrap()
+        );
+    }
+    let witness = reduction.extract_solution(&vec![0, 1, 0]).unwrap();
+    assert_eq!(witness, vec![false, true]);
+    // The SAT step accepts the same range.
+    assert!(ReduceTo::<Satisfiability>::reduce_to(target).is_ok());
 }
