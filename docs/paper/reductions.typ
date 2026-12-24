@@ -295,12 +295,15 @@
   "BinPacking": [Bin Packing],
   "BinaryConstraintSatisfaction": [Binary Constraint Satisfaction],
   "BoyceCoddNormalFormViolation": [Boyce-Codd Normal Form Violation],
+  "BooleanCardinalityConstraints": [Boolean Cardinality Constraints],
   "Clustering": [Clustering],
   "CapacityAssignment": [Capacity Assignment],
   "ConsistencyOfDatabaseFrequencyTables": [Consistency of Database Frequency Tables],
   "ClosestVectorProblem": [Closest Vector Problem],
   "ConsecutiveSets": [Consecutive Sets],
   "DisjointConnectingPaths": [Disjoint Connecting Paths],
+  "DominatingInducedMatching": [Dominating Induced Matching],
+  "EfficientDominatingSet": [Efficient Dominating Set],
   "MinimumMultiwayCut": [Minimum Multiway Cut],
   "OptimalLinearArrangement": [Optimal Linear Arrangement],
   "RootedTreeArrangement": [Rooted Tree Arrangement],
@@ -313,6 +316,7 @@
   "ExactCoverBy3Sets": [Exact Cover by 3-Sets],
   "GeneralizedExactCover": [Generalized Exact Cover],
   "ThreeDimensionalMatching": [Three-Dimensional Matching],
+  "ThreeEdgeColoring": [Three-Edge-Coloring],
   "SubsetProduct": [Subset Product],
   "SubsetSum": [Subset Sum],
   "CosineProductIntegration": [Cosine Product Integration],
@@ -1974,6 +1978,72 @@ In all graph problems below, $G = (V, E)$ denotes an undirected graph with $|V| 
     ]
   ]
 }
+#{
+  let x = load-model-example("DominatingInducedMatching")
+  let n = graph-num-vertices(x.instance)
+  let edges = x.instance.graph.edges
+  let sol = x.optimal_config
+  [
+    #problem-def("DominatingInducedMatching")[
+      Given an undirected graph $G = (V, E)$, find a set $M subset.eq E$ such that every edge of $G$ is dominated by exactly one edge of $M$, where an edge dominates itself and every edge that shares an endpoint with it.
+    ][
+    Also called efficient edge domination, this is Efficient Dominating Set on the line graph of $G$ @brandstadt2012. Edges in $M$ share no endpoint and no edge joins two of them, so $M$ is an induced matching. The decision problem is NP-complete @grinstead1993. Xiao and Nagamochi @xiao2015 solve it in $O^*(1.1467^n)$ time by partitioning the vertices into an independent set and the endpoints of $M$.
+
+    *Example.* Take the vertices $0, dots, #(n - 1)$ and the edges #edges.map(e => $#e.at(0) #e.at(1)$).join([, ]). The edges #edges.enumerate().filter(((i, e)) => sol.at(i)).map(((i, e)) => $#e.at(0) #e.at(1)$).join([ and ]) form a solution: edges $12$ and $15$ are dominated only by $01$, and edges $23$ and $46$ only by $34$.
+
+    #pred-commands(
+      "pred create --example DominatingInducedMatching -o dominating-induced-matching.json",
+      "pred solve dominating-induced-matching.json",
+      "pred evaluate dominating-induced-matching.json --config " + cli-config(x.optimal_config),
+    )
+    ]
+  ]
+}
+
+#{
+  let x = load-model-example("EfficientDominatingSet")
+  let n = graph-num-vertices(x.instance)
+  let edges = x.instance.graph.edges
+  let sol = x.optimal_config
+  [
+    #problem-def("EfficientDominatingSet")[
+      Given an undirected graph $G = (V, E)$, find a set $D subset.eq V$ with $|D inter N[v]| = 1$ for every vertex $v$, where $N[v]$ contains $v$ and its neighbors.
+    ][
+    Such a set is also called a perfect code. Not every graph has one, and deciding whether it exists is NP-complete @brandstadt2012. With one variable per vertex, every closed neighborhood asks for exactly one true variable, so the exact satisfiability algorithm of Hoi @hoi2020 gives $O^*(1.1674^n)$.
+
+    *Example.* Take the vertices $0, dots, #(n - 1)$ and the edges #edges.map(e => $#e.at(0) #e.at(1)$).join([, ]). The set ${#range(n).filter(v => sol.at(v)).map(str).join($, $)}$ is a solution: vertex 1 dominates $0, 1, 2$ and vertex 4 dominates $3, 4, 5$.
+
+    #pred-commands(
+      "pred create --example EfficientDominatingSet -o efficient-dominating-set.json",
+      "pred solve efficient-dominating-set.json",
+      "pred evaluate efficient-dominating-set.json --config " + cli-config(x.optimal_config),
+    )
+    ]
+  ]
+}
+
+#{
+  let x = load-model-example("ThreeEdgeColoring")
+  let n = graph-num-vertices(x.instance)
+  let edges = x.instance.graph.edges
+  let sol = x.optimal_config
+  [
+    #problem-def("ThreeEdgeColoring")[
+      Given an undirected graph $G = (V, E)$, color every edge with one of three colors such that any two edges sharing an endpoint have different colors.
+    ][
+    A vertex of degree four or more rules out a coloring. For graphs of maximum degree three, Vizing's theorem guarantees four colors, and Holyer @holyer1981 showed that deciding whether three suffice is NP-complete, even for cubic graphs. Kowalik @kowalik2009 gives an $O^*(1.344^n)$ algorithm.
+
+    *Example.* Take the vertices $0, dots, #(n - 1)$ and the edges #edges.map(e => $#e.at(0) #e.at(1)$).join([, ]). The colors $(#fmt-values(sol))$, listed in edge order, form a solution.
+
+    #pred-commands(
+      "pred create --example ThreeEdgeColoring -o three-edge-coloring.json",
+      "pred solve three-edge-coloring.json",
+      "pred evaluate three-edge-coloring.json --config " + cli-config(x.optimal_config),
+    )
+    ]
+  ]
+}
+
 #{
   let x = load-model-example("DisjointConnectingPaths")
   let nv = graph-num-vertices(x.instance)
@@ -5718,6 +5788,29 @@ In all graph problems below, $G = (V, E)$ denotes an undirected graph with $|V| 
       "pred create --example OneInThreeSatisfiability -o 1in3sat.json",
       "pred solve 1in3sat.json",
       "pred evaluate 1in3sat.json --config " + cli-config(x.optimal_config),
+    )
+    ]
+  ]
+}
+
+#{
+  let x = load-model-example("BooleanCardinalityConstraints")
+  let (literals, lower_bounds, upper_bounds) = x.instance
+  let sol = x.optimal_config
+  let lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+  let count(ls) = ls.filter(l => sol.at(calc.abs(l) - 1) == (l > 0)).len()
+  [
+    #problem-def("BooleanCardinalityConstraints")[
+      Given $n$ Boolean variables and $m$ constraints, each a list of literals with bounds $l$ and $u$, find an assignment under which every list has at least $l$ and at most $u$ true entries. A literal that is repeated in a list counts once per entry.
+    ][
+    Cardinality constraints express clauses ($l = 1$), "at most one" ($u = 1$) and "exactly $k$" ($l = u = k$) uniformly, and appear throughout scheduling, timetabling and covering problems. Encoding them compactly into CNF was studied by Sinz @sinz2005. Clauses of unbounded width are a special case, so the problem is NP-complete and no algorithm with base below 2 is known, which leaves the $O^*(2^n)$ enumeration.
+
+    *Example.* With $n = #x.instance.num_vars$, take the constraints #literals.zip(lower_bounds, upper_bounds).map(((ls, l, u)) => [between #l and #u of #ls.map(lit).join($, $)]).join([, and ]). The assignment $(#fmt-values(sol))$ makes #literals.map(ls => str(count(ls))).join([ and ]) entries true.
+
+    #pred-commands(
+      "pred create --example BooleanCardinalityConstraints -o cardinality.json",
+      "pred solve cardinality.json",
+      "pred evaluate cardinality.json --config " + cli-config(x.optimal_config),
     )
     ]
   ]
@@ -15294,6 +15387,232 @@ The following reductions to Integer Linear Programming are straightforward formu
   _Size derivation._ A clause with $d$ distinct literals adds at most $d$ variables and $3d$ clauses, and the values of $d$ sum to at most $I$. Every target clause has two positions.
 
   _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return its first $n$ values, which form a solution by the converse direction. The truth value maps identically.
+]
+
+#let bcc_sat = load-example("BooleanCardinalityConstraints", "Satisfiability")
+#let bcc_sat_sol = bcc_sat.solutions.at(0)
+#reduction-rule("BooleanCardinalityConstraints", "Satisfiability",
+  example: true,
+  example-caption: [$n = #bcc_sat.source.instance.num_vars$ variables, $m = #bcc_sat.source.instance.literals.len()$ constraints],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(bcc_sat) + " -o cardinality.json",
+      "pred reduce cardinality.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate cardinality.json --config " + cli-config(bcc_sat_sol.source_config),
+    )
+
+    #{
+      let source = bcc_sat.source.instance
+      let clauses = bcc_sat.target.instance.clauses
+      let total = clauses.map(c => c.literals.len()).sum()
+      let n = source.num_vars
+      let entries = source.literals.map(ls => ls.len()).sum()
+      let lit(l) = {
+        let v = calc.abs(l)
+        let x = if v <= n { $x_#v$ } else { $s_#(v - n)$ }
+        if l > 0 { x } else { $not #x$ }
+      }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let source-lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+      [
+        *Step 1 -- Source instance.* The constraints are #source.literals.zip(source.lower_bounds, source.upper_bounds).map(((ls, l, u)) => [between #l and #u of #ls.map(source-lit).join($, $)]).join([, and ]).
+
+        *Step 2 -- Upper bound of the first constraint.* Four adders count the six literals. The first full adder gives #clauses.slice(0, 7).map(show-clause).join([, ]). Since $3 = 011_2$, the only comparison clause is #show-clause(clauses.at(24)), which forbids the output of weight four.
+
+        *Step 3 -- Lower bound of the first constraint.* At most $6 - 2 = 4 = 100_2$ literals may be false. Four adders on the negated literals and the two comparison clauses #clauses.slice(49, 51).map(show-clause).join([, ]) say so.
+
+        *Step 4 -- Second constraint.* "At most one" gives a sequential counter, #clauses.slice(51).map(show-clause).join([, ]), and the lower bound 0 gives nothing.
+
+        *Step 5 -- Count.* The formula has #bcc_sat.target.instance.num_vars variables, #clauses.len() clauses and #total literal occurrences. With $I = #entries$ entries, the bounds are $n + 4I = #(n + 4 * entries)$, $m + 14I = #(2 + 14 * entries)$ and $50I = #(50 * entries)$.
+
+        *Step 6 -- Verify a witness.* The first $n$ values $(#fmt-values(bcc_sat_sol.source_config))$ satisfy both constraints #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  Adders count the true literals in binary @sinz2005, and a comparison rejects counts above the bound. A lower bound on true literals is an upper bound on false ones. For $n$ variables, $m$ constraints and $I$ list entries, the target has at most $n + 4I$ variables, $m + 14I$ clauses and $50I$ literal occurrences.
+][
+  _At-most-$k$ encoding._ Let $y_1, dots, y_d$ be literals. If $k >= d$ add nothing. If $k = 0$ add the unit clauses $(not y_i)$. If $k = d - 1$ add the clause $(not y_1 or dots or not y_d)$. If $k = 1$ add the sequential counter from the reduction from Exact Cover by 3-Sets (@thm:ExactCoverBy3Sets-to-Satisfiability). Otherwise start with $y_1, dots, y_d$ in column 0, and process columns $j = 0, 1, dots$. While column $j$ holds more than one literal, replace three of them, $a, b, c$, or the last two, $a, b$, by a fresh sum $s$ in column $j$ and a fresh carry $t$ in column $j + 1$. Add clauses saying that $t$ is true if at least two inputs are, and $s$ is true if exactly one or all three are. These are seven clauses for three inputs and three clauses for two. Let $o_j$ be the literal left in column $j$, and $k_j$ bit $j$ of $k$. For each $i$ with $k_i = 0$ add the clause of $not o_i$ and all $not o_j$ with $j > i$ and $k_j = 1$.
+
+  _Claim:_ an assignment to $y$ extends to the fresh variables iff at most $k$ entries of $y$ are true. The first cases are immediate, and the counter for $k = 1$ was proved there. Give a true literal in column $j$ the value $2^j$. ($arrow.r.double$) The adder clauses force $2t + s$ to be at least the number of true inputs, so a replacement never decreases the total value. Hence $O = sum_j 2^j o_j$ is at least the number $T$ of true entries. Suppose $T > k$, so $O > k$. At the highest bit $i$ where they differ, $o_i = 1$ and $k_i = 0$, and the bits above agree, so the clause for $i$ fails. ($arrow.l.double$) If $T <= k$, let every $s$ be the parity and every $t$ the carry of its inputs. Then the adder clauses hold and $O = T <= k$. If the clause for $i$ failed, $O$ would have a 1 at bit $i$, where $k$ has a 0, and a 1 wherever $k$ has one above $i$, so $O > k$, a contradiction.
+
+  _Construction._ Keep the source variables. For each constraint $(y, l, u)$ add the encoding of "at most $u$ of $y$" and that of "at most $d - l$ of $not y_1, dots, not y_d$", each with its own fresh variables. If $l > d$, add the empty clause instead of the second.
+
+  _Correctness._ At least $l$ entries of $y$ are true iff at most $d - l$ are false. Different encodings share no fresh variables, so by the claim an assignment to the source variables extends to a satisfying assignment iff it meets all bounds.
+
+  _Size derivation._ Column $j$ receives $floor(d slash 2^j)$ literals in total and uses half as many adders, rounded down. So there are fewer than $d$ adders and $2d$ fresh variables. With $b = floor(log_2 d) + 1$ columns there are $d - b$ three-input adders with 25 literal occurrences each, at most $b - 1$ two-input adders with 9 each, and at most $b$ comparison clauses with at most $(b + 1)^2 slash 4$ occurrences in total. This is at most $7(d - b) + 3(b - 1) + b <= 7d$ clauses and, for lists shorter than $2^62$, at most $25d$ literal occurrences. The other cases are smaller. Each constraint uses two encodings, or one and an empty clause.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return its first $n$ values, which form a solution by the claim. The truth value maps identically.
+]
+
+#let tec_sat = load-example("ThreeEdgeColoring", "KSatisfiability")
+#let tec_sat_sol = tec_sat.solutions.at(0)
+#reduction-rule("ThreeEdgeColoring", "KSatisfiability",
+  example: true,
+  example-target-variant: (k: "K3"),
+  example-caption: [$n = #graph-num-vertices(tec_sat.source.instance)$ vertices, $m = #graph-num-edges(tec_sat.source.instance)$ edges],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(tec_sat) + " -o three-edge-coloring.json",
+      "pred reduce three-edge-coloring.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate three-edge-coloring.json --config " + cli-config(tec_sat_sol.source_config),
+    )
+
+    #{
+      let source = tec_sat.source.instance
+      let clauses = tec_sat.target.instance.clauses
+      let total = clauses.map(c => c.literals.len()).sum()
+      let edges = source.graph.edges
+      let n = graph-num-vertices(source)
+      let m = edges.len()
+      let degree(v) = edges.filter(e => v in e).len()
+      let show-edges(es) = es.map(e => $#e.at(0) #e.at(1)$).join([, ])
+      let lit(l) = {
+        let v = calc.abs(l)
+        let x = $x_(#calc.quo(v - 1, 3), #calc.rem(v - 1, 3))$
+        if l > 0 { x } else { $not #x$ }
+      }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let pairs = range(n).map(v => calc.binom(degree(v), 2)).sum()
+      [
+        *Step 1 -- Source instance.* The edges $e_0, dots, e_#(m - 1)$ are #show-edges(edges). The degrees are $(#range(n).map(v => str(degree(v))).join($, $))$, so the first case does not apply.
+
+        *Step 2 -- Give every edge a color.* Edge $e_0$ gives #show-clause(clauses.at(0)).
+
+        *Step 3 -- Separate edges at a vertex.* Vertex 0 lies on $e_0$, $e_1$ and $e_6$. The pair $e_0, e_1$ gives #clauses.slice(m, m + 3).map(show-clause).join([, ]).
+
+        *Step 4 -- Count.* There are #pairs pairs of edges at a common vertex, so the formula has $3m = #tec_sat.target.instance.num_vars$ variables, $m + 3 dot #pairs = #clauses.len()$ clauses and #total literal positions. The bounds are $7m = #(7 * m)$ and $21m = #(21 * m)$.
+
+        *Step 5 -- Verify a witness.* The stored assignment gives the colors $(#fmt-values(tec_sat_sol.source_config))$, which differ at every vertex #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  Each edge must be allowed a color, and two edges at a common vertex may not be allowed the same one. A vertex of degree above three makes the instance infeasible, so only degrees up to three need clauses. For $m$ edges, the target has at most $3m$ variables, $7m$ clauses and $21m$ literal positions.
+][
+  _Construction._ If some vertex has degree at least four, output the clauses $(x or x or x)$ and $(not x or not x or not x)$. Otherwise introduce a variable $x_(i,c)$ for each edge $e_i$ and color $c in {0, 1, 2}$. For each edge add $(x_(i,0) or x_(i,1) or x_(i,2))$. For each vertex, each pair $e_i, e_j$ of its edges and each color $c$ add $(not x_(i,c) or not x_(j,c) or not x_(j,c))$.
+
+  _Correctness._ If some vertex has degree at least four, its edges need four colors, so there is no solution, and the target is unsatisfiable. Otherwise: ($arrow.r.double$) Given a coloring, set $x_(i,c)$ true iff $e_i$ has color $c$. Every edge clause holds, and a failed pair clause would mean that two edges at a vertex share a color. ($arrow.l.double$) Given a satisfying assignment, let $kappa(i)$ be the smallest $c$ with $x_(i,c)$ true, which the edge clause supplies. If two edges at a vertex had $kappa(i) = kappa(j) = c$, their clause for $c$ would fail. So $kappa$ is a coloring.
+
+  _Size derivation._ With all degrees $d_v <= 3$ there are $m + 3 sum_v binom(d_v, 2)$ clauses. Since $binom(d, 2) <= d$ for $d <= 3$ and $sum_v d_v = 2m$, this is at most $7m$. If some degree is at least four then $m >= 4$, and one variable and two clauses are within the bounds. Every clause has three positions.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return $kappa$. The truth value maps identically.
+]
+
+#let eds_sat = load-example("EfficientDominatingSet", "Satisfiability")
+#let eds_sat_sol = eds_sat.solutions.at(0)
+#reduction-rule("EfficientDominatingSet", "Satisfiability",
+  example: true,
+  example-caption: [$n = #graph-num-vertices(eds_sat.source.instance)$ vertices, $m = #graph-num-edges(eds_sat.source.instance)$ edges],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(eds_sat) + " -o efficient-dominating-set.json",
+      "pred reduce efficient-dominating-set.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate efficient-dominating-set.json --config " + cli-config(eds_sat_sol.source_config),
+    )
+
+    #{
+      let source = eds_sat.source.instance
+      let clauses = eds_sat.target.instance.clauses
+      let total = clauses.map(c => c.literals.len()).sum()
+      let edges = source.graph.edges
+      let n = graph-num-vertices(source)
+      let m = edges.len()
+      let degree(v) = edges.filter(e => v in e).len()
+      let show-edges(es) = es.map(e => $#e.at(0) #e.at(1)$).join([, ])
+      let lit(l) = {
+        let v = calc.abs(l)
+        let x = if v <= n { $x_#(v - 1)$ } else { $s_#(v - n)$ }
+        if l > 0 { x } else { $not #x$ }
+      }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      [
+        *Step 1 -- Source instance.* The edges are #show-edges(edges).
+
+        *Step 2 -- Encode one neighborhood.* Vertex 0 has the closed neighborhood ${0, 1}$ and gives #clauses.slice(0, 3).map(show-clause).join([, ]).
+
+        *Step 3 -- Count.* The degrees are $(#range(n).map(v => str(degree(v))).join($, $))$. The formula has $n + 2m = #eds_sat.target.instance.num_vars$ variables, #clauses.len() clauses and #total literal occurrences, within the bounds $n + 6m = #(n + 6 * m)$ and $n + 14m = #(n + 14 * m)$.
+
+        *Step 4 -- Verify a witness.* The first $n$ values $(#fmt-values(eds_sat_sol.source_config))$ select the vertices #range(n).filter(v => eds_sat_sol.source_config.at(v)).map(str).join([ and ]), which dominate every vertex exactly once #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  Every closed neighborhood must contain exactly one selected vertex: one clause requires it and a sequential counter @sinz2005 forbids two. For $n$ vertices and $m$ edges, the target has $n + 2m$ variables, at most $n + 6m$ clauses and at most $n + 14m$ literal occurrences.
+][
+  _Construction._ Introduce a variable $x_v$ for each vertex. For each vertex $v$, let $y$ list the variables of its closed neighborhood $N[v]$. Add the clause $(y_1 or dots or y_d)$ and an at-most-one counter on $y$ with its own fresh variables, as in the reduction from Exact Cover by 3-Sets (@thm:ExactCoverBy3Sets-to-Satisfiability). That proof shows that an assignment to $y$ extends to the counter variables iff at most one $y_i$ is true, and that the counter has $d - 1$ variables and $3d - 4$ binary clauses for $d >= 2$, and nothing for $d = 1$.
+
+  _Correctness._ ($arrow.r.double$) Given a solution $D$, set $x_v$ true iff $v in D$. Every list $y$ has exactly one true entry, so its clause holds and its counter variables can be chosen, independently of the other counters. ($arrow.l.double$) A satisfying assignment has at least one true entry in every $y$ by its clause and at most one by its counter.
+
+  _Size derivation._ The list of $v$ has $deg(v) + 1$ entries. The counters use $sum_v deg(v) = 2m$ variables and at most $3 deg(v)$ clauses each, $6m$ in total. The other $n$ clauses have $n + 2m$ literal occurrences and the counter clauses two each.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return its first $n$ values, which form a solution by the converse direction. The truth value maps identically.
+]
+
+#let dim_sat = load-example("DominatingInducedMatching", "Satisfiability")
+#let dim_sat_sol = dim_sat.solutions.at(0)
+#reduction-rule("DominatingInducedMatching", "Satisfiability",
+  example: true,
+  example-caption: [$n = #graph-num-vertices(dim_sat.source.instance)$ vertices, $m = #graph-num-edges(dim_sat.source.instance)$ edges],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(dim_sat) + " -o dominating-induced-matching.json",
+      "pred reduce dominating-induced-matching.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate dominating-induced-matching.json --config " + cli-config(dim_sat_sol.source_config),
+    )
+
+    #{
+      let source = dim_sat.source.instance
+      let clauses = dim_sat.target.instance.clauses
+      let total = clauses.map(c => c.literals.len()).sum()
+      let edges = source.graph.edges
+      let n = graph-num-vertices(source)
+      let m = edges.len()
+      let degree(v) = edges.filter(e => v in e).len()
+      let show-edges(es) = es.map(e => $#e.at(0) #e.at(1)$).join([, ])
+      let lit(l) = {
+        let v = calc.abs(l)
+        let x = if v <= m { $x_#(v - 1)$ } else if v <= m + n { $z_#(v - m - 1)$ } else { $s_#(v - m - n)$ }
+        if l > 0 { x } else { $not #x$ }
+      }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      [
+        *Step 1 -- Source instance.* The edges $e_0, dots, e_#(m - 1)$ are #show-edges(edges).
+
+        *Step 2 -- Encode one vertex.* Vertex 0 lies only on $e_0$ and gives #clauses.slice(0, 2).map(show-clause).join([, ]). Vertex 1 has three edges and gives #clauses.slice(2, 11).map(show-clause).join([, ]), of which the last five are its counter.
+
+        *Step 3 -- Encode one edge.* Edge $e_0$ gives #clauses.slice(clauses.len() - 2 * m).slice(0, 2).map(show-clause).join([, ]).
+
+        *Step 4 -- Count.* The formula has #dim_sat.target.instance.num_vars variables, #clauses.len() clauses and #total literal occurrences, within the bounds $n + 3m = #(n + 3 * m)$, $n + 10m = #(n + 10 * m)$ and $n + 23m = #(n + 23 * m)$.
+
+        *Step 5 -- Verify a witness.* The first $m$ values $(#fmt-values(dim_sat_sol.source_config))$ select #range(m).filter(i => dim_sat_sol.source_config.at(i)).map(i => $e_#i$).join([ and ]), which dominate every edge exactly once #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  Vertex variables record which vertices the selected edges match. Then every edge needs a matched endpoint, and an edge with two matched endpoints must be selected. This avoids building the line graph, which can be quadratically larger. For $n$ vertices and $m$ edges, the target has at most $n + 3m$ variables, $n + 10m$ clauses and $n + 23m$ literal occurrences.
+][
+  _Characterization._ Call a vertex matched if an edge of $M$ contains it. $M$ is a solution iff (a) every vertex lies on at most one edge of $M$, (b) every edge has a matched endpoint and (c) every edge with two matched endpoints is in $M$. ($arrow.r.double$) Two edges of $M$ at a vertex would dominate each other as well as themselves, which gives (a). The edge of $M$ that dominates $e$ contains an endpoint of $e$, which gives (b). If both endpoints of $e$ are matched, the edges of $M$ matching them dominate $e$, so they are one edge with the same endpoints as $e$, which is $e$ itself. ($arrow.l.double$) An edge in $M$ is dominated only by itself, by (a). An edge outside $M$ has exactly one matched endpoint, by (b) and (c), and there exactly one edge of $M$, by (a).
+
+  _Construction._ Introduce $x_e$ for each edge and $z_v$ for each vertex. For each vertex $v$ with edges $e_1, dots, e_d$ add $(not x_(e_i) or z_v)$ for each $i$, then $(not z_v or x_(e_1) or dots or x_(e_d))$, and an at-most-one counter on $x_(e_1), dots, x_(e_d)$ with its own fresh variables, as in the reduction from Exact Cover by 3-Sets (@thm:ExactCoverBy3Sets-to-Satisfiability). An isolated vertex only gives $(not z_v)$. For each edge $e = u v$ add $(z_u or z_v)$ and $(not z_u or not z_v or x_e)$.
+
+  _Correctness._ The first two families say that $z_v$ is true iff $v$ is matched by $M = {e : x_e "is true"}$. The counters can then be satisfied iff (a) holds, and the edge clauses are (b) and (c). So the assignments to $x$ that extend to satisfying assignments are exactly the solutions.
+
+  _Size derivation._ The degrees sum to $2m$. The counters add at most $2m$ variables and $6m$ binary clauses. The first two families have $2m + n$ clauses with $4m + n + 2m$ literal occurrences, and the edges give $2m$ clauses with $5m$ occurrences.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return the values of the variables $x_e$, which form a solution by the converse direction. The truth value maps identically.
 ]
 
 #let k2_sat = load-example("KColoring", "KSatisfiability", source-variant: (graph: "SimpleGraph", k: "K2"), target-variant: (k: "K2"))

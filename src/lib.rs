@@ -54,19 +54,20 @@ pub mod prelude {
         SimultaneousIncongruences, SparseMatrixCompression,
     };
     pub use crate::models::formula::{
-        CNFClause, CircuitSAT, KSatisfiability, Maximum2Satisfiability, NAESatisfiability,
-        NonTautology, OneInThreeSatisfiability, Planar3Satisfiability, QuantifiedBooleanFormulas,
-        RenamableHorn, Satisfiability,
+        BooleanCardinalityConstraints, CNFClause, CircuitSAT, KSatisfiability,
+        Maximum2Satisfiability, NAESatisfiability, NonTautology, OneInThreeSatisfiability,
+        Planar3Satisfiability, QuantifiedBooleanFormulas, RenamableHorn, Satisfiability,
     };
     pub use crate::models::graph::{
         AcyclicPartition, BalancedCompleteBipartiteSubgraph, BicliqueCover,
         BiconnectivityAugmentation, BottleneckTravelingSalesman, BoundedComponentSpanningForest,
         DegreeConstrainedSpanningTree, DirectedTwoCommodityIntegralFlow, DisjointConnectingPaths,
-        GeneralizedHex, GraphPartitioning, HamiltonianCircuit, HamiltonianPath,
-        HamiltonianPathBetweenTwoVertices, IntegralFlowBundles, IntegralFlowHomologousArcs,
-        IntegralFlowWithMultipliers, IsomorphicSpanningTree, KClique, Kernel, KthBestSpanningTree,
-        LengthBoundedDisjointPaths, LongestPath, MixedChinesePostman, SpinGlass, SteinerTree,
-        StrongConnectivityAugmentation, SubgraphIsomorphism,
+        DominatingInducedMatching, EfficientDominatingSet, GeneralizedHex, GraphPartitioning,
+        HamiltonianCircuit, HamiltonianPath, HamiltonianPathBetweenTwoVertices,
+        IntegralFlowBundles, IntegralFlowHomologousArcs, IntegralFlowWithMultipliers,
+        IsomorphicSpanningTree, KClique, Kernel, KthBestSpanningTree, LengthBoundedDisjointPaths,
+        LongestPath, MixedChinesePostman, SpinGlass, SteinerTree, StrongConnectivityAugmentation,
+        SubgraphIsomorphism,
     };
     pub use crate::models::graph::{
         KColoring, LongestCircuit, MaxCut, MaximalIS, MaximumClique, MaximumIndependentSet,
@@ -77,8 +78,8 @@ pub mod prelude {
         MultipleChoiceBranching, MultipleCopyFileAllocation, OptimalLinearArrangement,
         PartialFeedbackEdgeSet, PartitionIntoCliques, PartitionIntoPathsOfLength2,
         PartitionIntoTriangles, PathConstrainedNetworkFlow, RootedTreeArrangement, RuralPostman,
-        ShortestWeightConstrainedPath, TravelingSalesman, UndirectedFlowLowerBounds,
-        UndirectedTwoCommodityIntegralFlow,
+        ShortestWeightConstrainedPath, ThreeEdgeColoring, TravelingSalesman,
+        UndirectedFlowLowerBounds, UndirectedTwoCommodityIntegralFlow,
     };
     pub use crate::models::misc::{
         AdditionalKey, BinPacking, BinaryConstraintSatisfaction, BoyceCoddNormalFormViolation,
