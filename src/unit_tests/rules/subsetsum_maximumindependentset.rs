@@ -1,9 +1,10 @@
 use super::*;
-use crate::rules::test_helpers::assert_independent_sets_are_source_solutions;
+use crate::rules::test_helpers::assert_certificates_decode_to_source_solutions;
+use crate::rules::test_helpers::max_live_vertices;
 use num_bigint::BigUint;
 
 fn check(sizes: &[u32], target: u32) -> bool {
-    assert_independent_sets_are_source_solutions(&SubsetSum::new(sizes.to_vec(), target))
+    assert_certificates_decode_to_source_solutions(&SubsetSum::new(sizes.to_vec(), target))
 }
 
 #[test]
@@ -32,21 +33,16 @@ fn test_subsetsum_to_maximumindependentset_small_instances() {
 fn test_subsetsum_to_maximumindependentset_exceeds_machine_integers() {
     let big = BigUint::from(1u32) << 70u32;
     let source = SubsetSum::new(vec![big.clone(), big.clone()], &big * 2u32);
-    assert!(assert_independent_sets_are_source_solutions(&source));
+    assert!(assert_certificates_decode_to_source_solutions(&source));
 }
 
 /// The documented numbering keeps at most 8(B + 1) vertices live.
 #[test]
 fn test_subsetsum_to_maximumindependentset_numbering_is_narrow() {
-    use crate::rules::ReductionISSimpleOneToGridOne;
-
     let source = SubsetSum::new(vec![3u32, 5, 6, 7, 1, 2], 12u32);
     let reduction =
         ReduceTo::<Decision<MaximumIndependentSet<SimpleGraph, One>>>::reduce_to(&source).unwrap();
-    let mis = reduction.target_problem().inner();
-    let order: Vec<usize> = (0..mis.num_vertices()).collect();
-    let mapped = ReductionISSimpleOneToGridOne::with_order(mis, &order).unwrap();
-    let (n, bits) = (6, 4);
-    let area = (32 * bits + 38) * (32 * n * bits + 2);
-    assert!(mapped.target_problem().num_vertices() <= area);
+    let target = reduction.target_problem();
+    assert!(target.num_vertices() > 8 * 5);
+    assert!(max_live_vertices(target) <= 8 * 5);
 }

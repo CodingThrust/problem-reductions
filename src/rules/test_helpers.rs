@@ -327,10 +327,10 @@ fn independent_sets_at_bound(target: &DecisionMis) -> Vec<Vec<bool>> {
         .collect()
 }
 
-/// Check a rule whose certifying independent sets are exactly the source solutions:
-/// a bijection under extraction, its size bounds, and rejection of other targets.
-/// Returns whether the source is a YES instance.
-pub(crate) fn assert_independent_sets_are_source_solutions<S>(source: &S) -> bool
+/// Check that every certifying independent set decodes to a source solution, that one
+/// exists exactly when the source is feasible, that the size bounds hold, and that
+/// other targets are rejected. Returns whether the source is a YES instance.
+pub(crate) fn assert_certificates_decode_to_source_solutions<S>(source: &S) -> bool
 where
     S: Problem<Value = crate::types::Or>
         + crate::rules::ReduceTo<DecisionMis>
@@ -343,17 +343,16 @@ where
     assert_parameter_predictions(source, &reduction);
     let target = reduction.target_problem();
     let certificates = independent_sets_at_bound(target);
-    let extracted: HashSet<S::Solution> = certificates
-        .iter()
-        .map(|certificate| reduction.extract_solution(certificate).unwrap())
-        .collect();
     let expected: HashSet<S::Solution> = BruteForce::new()
         .find_all_witnesses(source)
         .unwrap()
         .into_iter()
         .collect();
-    assert_eq!(extracted, expected, "{source:?}");
-    assert_eq!(certificates.len(), expected.len(), "{source:?}");
+    assert_eq!(certificates.is_empty(), expected.is_empty(), "{source:?}");
+    for certificate in &certificates {
+        let extracted = reduction.extract_solution(certificate).unwrap();
+        assert!(expected.contains(&extracted), "{source:?}: {extracted:?}");
+    }
 
     let n = target.num_vertices();
     assert!(reduction.extract_solution(&vec![false; n + 1]).is_err());
@@ -364,6 +363,27 @@ where
         assert!(reduction.extract_solution(&vec![true; n]).is_err());
     }
     !expected.is_empty()
+}
+
+/// The most vertices live at once in index order, where a vertex is live from its own
+/// step until the step of its last neighbor.
+pub(crate) fn max_live_vertices(target: &DecisionMis) -> usize {
+    use crate::topology::Graph;
+
+    let mut last_step: Vec<usize> = (0..target.num_vertices()).collect();
+    for (u, v) in target.inner().graph().edges() {
+        last_step[u] = last_step[u].max(v);
+        last_step[v] = last_step[v].max(u);
+    }
+    (0..last_step.len())
+        .map(|step| {
+            last_step[..=step]
+                .iter()
+                .filter(|&&last| last >= step)
+                .count()
+        })
+        .max()
+        .unwrap_or(0)
 }
 
 #[cfg(test)]

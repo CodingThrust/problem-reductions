@@ -1,5 +1,6 @@
 use super::*;
-use crate::rules::test_helpers::assert_independent_sets_are_source_solutions as check;
+use crate::rules::test_helpers::assert_certificates_decode_to_source_solutions as check;
+use crate::rules::test_helpers::max_live_vertices;
 
 #[test]
 fn test_squaretiling_to_maximumindependentset_closed_loop() {
@@ -32,4 +33,16 @@ fn test_squaretiling_to_maximumindependentset_rejects_overflowing_boards() {
         source.reduce_to(),
         Err(crate::rules::ReductionError::IntegerOverflow { .. })
     ));
+}
+
+/// The documented numbering keeps at most t(L + 1) vertices live.
+#[test]
+fn test_squaretiling_to_maximumindependentset_numbering_is_narrow() {
+    let tiles = vec![(0, 1, 1, 0), (1, 0, 0, 1), (0, 0, 1, 1)];
+    let source = SquareTiling::new(2, tiles, 5);
+    let reduction =
+        ReduceTo::<Decision<MaximumIndependentSet<SimpleGraph, One>>>::reduce_to(&source).unwrap();
+    let target = reduction.target_problem();
+    assert!(target.num_vertices() > 3 * 6);
+    assert!(max_live_vertices(target) <= 3 * 6);
 }

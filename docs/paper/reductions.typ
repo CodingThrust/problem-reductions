@@ -13265,7 +13265,7 @@ These constructions use the checked sparse penalty and extraction contracts abov
       "pred evaluate subsetsum.json --config " + cli-config(ss_mis_sol.source_config),
     )
 
-    *Step 1 -- Graph.* Sizes $(#fmt-values(ss_mis.source.instance.sizes))$ and target $T = #ss_mis.source.instance.target$ need $B = 2$ bits, so there are $n B = 4$ adder cells. They contribute #graph-num-vertices(ss_mis.target.instance.inner) vertices and #graph-num-edges(ss_mis.target.instance.inner) edges, and the bound is #ss_mis.target.instance.bound.
+    *Step 1 -- Graph.* Sizes $(#fmt-values(ss_mis.source.instance.sizes))$ and target $T = #ss_mis.source.instance.target$ need $B = #(ss_mis.target.instance.bound / subsetsum-num-elements(ss_mis.source.instance))$ bits, so there are $n B = #ss_mis.target.instance.bound$ adder cells. They contribute #graph-num-vertices(ss_mis.target.instance.inner) vertices and #graph-num-edges(ss_mis.target.instance.inner) edges, and the bound is #ss_mis.target.instance.bound.
 
     *Step 2 -- Verify the witness.* The target witness selects #ss_mis_sol.target_config.filter(x => x).len() vertices, one per cell, and decodes to $(#fmt-values(ss_mis_sol.source_config))$, whose selected sizes sum to $T$ #sym.checkmark.
   ],

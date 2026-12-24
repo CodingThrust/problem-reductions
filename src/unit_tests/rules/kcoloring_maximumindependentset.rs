@@ -1,5 +1,5 @@
 use super::*;
-use crate::rules::test_helpers::assert_independent_sets_are_source_solutions as check;
+use crate::rules::test_helpers::assert_certificates_decode_to_source_solutions as check;
 
 fn coloring(n: usize, edges: &[(usize, usize)], k: usize) -> KColoring<KN, SimpleGraph> {
     KColoring::with_k(SimpleGraph::new(n, edges.to_vec()), k)
@@ -11,6 +11,9 @@ fn test_kcoloring_to_maximumindependentset_closed_loop() {
     assert!(check(&coloring(4, &k4, 4)));
     assert!(!check(&coloring(4, &k4, 3)));
     assert!(!check(&coloring(4, &[(0, 1), (1, 2), (0, 2)], 2)));
+    // More colors than vertices.
+    assert!(check(&coloring(3, &[(0, 1), (1, 2), (0, 2)], 5)));
+    assert!(check(&coloring(1, &[], 4)));
     // Isolated vertices, one color, and no colors.
     assert!(check(&coloring(3, &[], 1)));
     assert!(!check(&coloring(3, &[(0, 2)], 1)));

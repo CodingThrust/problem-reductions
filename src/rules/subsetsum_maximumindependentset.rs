@@ -145,9 +145,12 @@ impl ReduceTo<Decision<MaximumIndependentSet<SimpleGraph, One>>> for SubsetSum {
         let num_cells = if sizes.is_empty() {
             usize::from(!target_sum.is_zero())
         } else {
-            // Every cell pushed at most eight choices, so the product fits usize
-            // whenever the construction above fits in memory.
-            sizes.len() * row_above.len()
+            sizes.len().checked_mul(row_above.len()).ok_or_else(|| {
+                crate::rules::ReductionError::integer_overflow::<
+                    Self,
+                    Decision<MaximumIndependentSet<SimpleGraph, One>>,
+                >("counting adder cells")
+            })?
         };
         let bound =
             <Self as ReduceTo<Decision<MaximumIndependentSet<SimpleGraph, One>>>>::exact_i64(
