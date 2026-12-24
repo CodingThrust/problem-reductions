@@ -18,6 +18,22 @@ fn all_graphs(n: usize) -> impl Iterator<Item = SimpleGraph> {
     })
 }
 
+/// Complete graphs, and a complete graph with three isolated vertices. These are
+/// too large for brute force but reach the size bounds.
+fn size_test_graphs() -> Vec<SimpleGraph> {
+    let mut graphs: Vec<_> = (4..=10).map(SimpleGraph::complete).collect();
+    graphs.push(SimpleGraph::new(8, SimpleGraph::complete(5).edges()));
+    graphs
+}
+
+/// The number of vertices with and without neighbors.
+fn split_by_degree(graph: &SimpleGraph) -> (usize, usize) {
+    let isolated = (0..graph.num_vertices())
+        .filter(|&v| graph.neighbors(v).is_empty())
+        .count();
+    (graph.num_vertices() - isolated, isolated)
+}
+
 fn reduce(
     source: &DominatingInducedMatching<SimpleGraph>,
 ) -> ReductionDominatingInducedMatchingToSAT {
@@ -115,6 +131,29 @@ fn test_dominatinginducedmatching_to_satisfiability_all_small_graphs() {
         if graph.num_edges() <= 4 {
             assert_equivalent_on_all_assignments(&DominatingInducedMatching::new(graph));
         }
+    }
+}
+
+#[test]
+fn test_dominatinginducedmatching_to_satisfiability_sizes_on_larger_graphs() {
+    // The literal bound n + 23m is only approached once m > 8n, as in K18.
+    let graphs = size_test_graphs()
+        .into_iter()
+        .chain([SimpleGraph::complete(18)]);
+    for graph in graphs {
+        let (n, m) = (graph.num_vertices(), graph.num_edges());
+        let (connected, isolated) = split_by_degree(&graph);
+        let source = DominatingInducedMatching::new(graph);
+        let reduction = reduce(&source);
+        assert_parameter_predictions(&source, &reduction);
+        // Edge and vertex variables, and d - 1 counter variables per vertex of
+        // degree d >= 1.
+        assert_eq!(reduction.target_problem().num_vars(), n + 3 * m - connected);
+        // Measured on these graphs: an isolated vertex adds one literal.
+        assert_eq!(
+            reduction.target_problem().num_literals(),
+            23 * m + isolated - 7 * connected
+        );
     }
 }
 

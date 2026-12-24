@@ -18,6 +18,22 @@ fn all_graphs(n: usize) -> impl Iterator<Item = SimpleGraph> {
     })
 }
 
+/// Complete graphs, and a complete graph with three isolated vertices. These are
+/// too large for brute force but reach the size bounds.
+fn size_test_graphs() -> Vec<SimpleGraph> {
+    let mut graphs: Vec<_> = (4..=10).map(SimpleGraph::complete).collect();
+    graphs.push(SimpleGraph::new(8, SimpleGraph::complete(5).edges()));
+    graphs
+}
+
+/// The number of vertices with and without neighbors.
+fn split_by_degree(graph: &SimpleGraph) -> (usize, usize) {
+    let isolated = (0..graph.num_vertices())
+        .filter(|&v| graph.neighbors(v).is_empty())
+        .count();
+    (graph.num_vertices() - isolated, isolated)
+}
+
 fn reduce(source: &EfficientDominatingSet<SimpleGraph>) -> ReductionEfficientDominatingSetToSAT {
     ReduceTo::<Satisfiability>::reduce_to(source).expect("reduction should succeed")
 }
@@ -112,6 +128,21 @@ fn test_efficientdominatingset_to_satisfiability_all_small_graphs() {
         if graph.num_vertices() + 2 * graph.num_edges() <= 14 {
             assert_equivalent_on_all_assignments(&EfficientDominatingSet::new(graph));
         }
+    }
+}
+
+#[test]
+fn test_efficientdominatingset_to_satisfiability_sizes_on_larger_graphs() {
+    for graph in size_test_graphs() {
+        let (m, (connected, isolated)) = (graph.num_edges(), split_by_degree(&graph));
+        let source = EfficientDominatingSet::new(graph);
+        let reduction = reduce(&source);
+        assert_parameter_predictions(&source, &reduction);
+        // A vertex of degree d >= 1 gives 3d clauses with 7d - 1 literals, and an
+        // isolated vertex gives one unit clause.
+        let target = reduction.target_problem();
+        assert_eq!(target.num_clauses(), 6 * m + isolated);
+        assert_eq!(target.num_literals(), 14 * m - connected + isolated);
     }
 }
 
