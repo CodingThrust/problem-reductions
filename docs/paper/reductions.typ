@@ -14754,6 +14754,60 @@ The following reductions to Integer Linear Programming are straightforward formu
   _Solution extraction._ $H = {e : x_e = 1}$.
 ]
 
+#let x3c_sat = load-example("ExactCoverBy3Sets", "Satisfiability")
+#let x3c_sat_sol = x3c_sat.solutions.at(0)
+#reduction-rule("ExactCoverBy3Sets", "Satisfiability",
+  example: true,
+  example-caption: [$u = #x3c_sat.source.instance.universe_size$ elements, $r = #x3c_sat.source.instance.subsets.len()$ subsets],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(x3c_sat) + " -o x3c.json",
+      "pred reduce x3c.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate x3c.json --config " + cli-config(x3c_sat_sol.source_config),
+    )
+
+    #{
+      let u = x3c_sat.source.instance.universe_size
+      let subsets = x3c_sat.source.instance.subsets
+      let r = subsets.len()
+      let clauses = x3c_sat.target.instance.clauses
+      let degree(e) = subsets.filter(s => e in s).len()
+      let lit(l) = {
+        let v = calc.abs(l)
+        let x = if v <= r { $x_#(v - 1)$ } else { $s_#(v - r)$ }
+        if l > 0 { x } else { $not #x$ }
+      }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let first = 1 + calc.max(0, 3 * degree(0) - 4)
+      let selected = x3c_sat_sol.source_config.enumerate().filter(((j, x)) => x).map(((j, x)) => j)
+      [
+        *Step 1 -- Source instance.* The universe is ${0, dots, #(u - 1)}$ with subsets #subsets.enumerate().map(((j, s)) => $S_#j = {#s.map(str).join($, $)}$).join([, ]).
+
+        *Step 2 -- Encode one element.* Element 0 lies in $d_0 = #degree(0)$ subsets. It gives #clauses.slice(0, first).map(show-clause).join([, ]), where $s_1$ and $s_2$ are its counter variables.
+
+        *Step 3 -- Encode the universe.* The degrees are $(#range(u).map(e => str(degree(e))).join($, $))$. Adding the other elements gives $#x3c_sat.target.instance.num_vars$ variables, #clauses.len() clauses and #clauses.map(c => c.literals.len()).sum() literal occurrences, within the bounds $4r = #(4 * r)$, $u + 9r = #(u + 9 * r)$ and $21r = #(21 * r)$.
+
+        *Step 4 -- Verify a witness.* The first $r$ values $(#fmt-values(x3c_sat_sol.source_config))$ select #selected.map(j => $S_#j$).join([ and ]), which partition the universe. All #x3c_sat_sol.target_config.slice(r).len() counter variables are true in the stored witness #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  Every element must lie in exactly one selected subset. One clause per element requires a selected subset, and the sequential counter of Sinz @sinz2005 forbids two. For $u$ elements and $r$ subsets, the target has at most $4r$ variables, $u + 9r$ clauses and $21r$ literal occurrences.
+][
+  _At-most-one counter._ Let $y_1, dots, y_d$ be literals. For $d <= 1$ add nothing. Otherwise introduce fresh variables $s_1, dots, s_(d-1)$ and add $(not y_1 or s_1)$, then $(not y_i or s_i)$, $(not s_(i-1) or s_i)$ and $(not y_i or not s_(i-1))$ for $1 < i < d$, and finally $(not y_d or not s_(d-1))$. These are $3d - 4$ binary clauses. _Claim:_ an assignment to $y$ extends to $s$ satisfying them iff at most one $y_i$ is true. If at most one is true, set $s_i = y_1 or dots or y_i$. Every implication holds, and when $y_i$ is true no earlier literal is, so $s_(i-1)$ is false. Conversely, suppose $y_i$ and $y_j$ are true with $i < j$. Then $s_i$ is true, the implications $s_(k-1) => s_k$ make $s_(j-1)$ true, and $(not y_j or not s_(j-1))$ fails.
+
+  _Construction._ Let $S_0, dots, S_(r-1)$ be the source subsets, possibly with repetitions. Introduce a variable $x_j$ for each $S_j$. For each element $e$, let $y$ list the variables $x_j$ with $e in S_j$. Add the clause $(y_1 or dots or y_(d_e))$ and an at-most-one counter on $y$ with its own fresh variables. An element in no subset gives the empty clause, which is false.
+
+  _Correctness._ ($arrow.r.double$) Given an exact cover, set $x_j$ true iff $S_j$ is selected. Each element has exactly one true $y_i$, so its positive clause holds and, by the claim, its counter variables can be chosen. Different counters share no fresh variables, so the choices combine. ($arrow.l.double$) In a satisfying assignment, the positive clause of each element gives at least one selected subset containing it, and the claim gives at most one. The selected subsets therefore cover every element exactly once.
+
+  _Size derivation._ Let $d_e$ be the number of subsets containing $e$, so $sum_e d_e = 3r$. The counters use $sum_e max(0, d_e - 1) <= 3r$ fresh variables, for at most $4r$ in total. They use at most $sum_e 3 d_e = 9r$ clauses, besides the $u$ positive clauses. The positive clauses have $3r$ literal occurrences and the counter clauses two each, for at most $3r + 18r = 21r$.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the formula. Otherwise return its first $r$ values, which select an exact cover by the converse direction. The truth value maps identically.
+]
+
 #reduction-rule("ExactCoverBy3Sets", "ILP")[
   Each element must be covered by exactly one triple, and the number of selected triples must equal $|U|\/3$.
 ][
