@@ -77,17 +77,21 @@ impl MinesweeperConsistency {
         Self::try_new(num_rows, num_cols, clues).unwrap_or_else(|error| panic!("{error}"))
     }
 
-    /// Create a new problem, rejecting clues outside the grid, above eight, or on
-    /// the same cell. A clue may exceed its number of unknown neighbors, which
+    /// Create a new problem, rejecting grids with more than `i64::MAX` cells and
+    /// clues outside the grid, above eight, or on the same cell. A clue may exceed its number of unknown neighbors, which
     /// makes the instance infeasible.
     pub fn try_new(
         num_rows: usize,
         num_cols: usize,
         clues: Vec<(usize, usize, usize)>,
     ) -> Result<Self, ConstructionError> {
-        num_rows.checked_mul(num_cols).ok_or_else(|| {
-            ConstructionError::IntegerOverflow("the number of cells overflows usize".into())
-        })?;
+        // Unknown cells become SAT variables, whose number must fit in i64.
+        num_rows
+            .checked_mul(num_cols)
+            .filter(|&num_cells| i64::try_from(num_cells).is_ok())
+            .ok_or_else(|| {
+                ConstructionError::IntegerOverflow("the grid has more cells than i64::MAX".into())
+            })?;
         let mut revealed = HashSet::new();
         for &(row, col, count) in &clues {
             if row >= num_rows || col >= num_cols {
@@ -200,9 +204,9 @@ impl crate::solvers::BruteForceProblem for MinesweeperConsistency {
 }
 
 crate::declare_variants! {
-    // Dynamic programming along the longer side, remembering the mines in the last
-    // two lines, has 4^min(num_rows, num_cols) states per line, and the shorter
-    // side is at most sqrt(num_rows * num_cols).
+    // Dynamic programming cell by cell along the shorter side w, remembering the
+    // mines of the last 2w + 2 cells, has 4^(w + 1) states. Every clue is checked
+    // once its last neighbor is placed, and w <= sqrt(num_rows * num_cols).
     default MinesweeperConsistency => "4^sqrt(num_rows * num_cols)",
 }
 

@@ -144,7 +144,9 @@ impl BoundedPlanning {
     }
 
     /// Create a new problem. Rejects repeated or unknown facts, lists with
-    /// different numbers of actions, and actions that both add and delete a fact.
+    /// different numbers of actions, actions that both add and delete a fact, and
+    /// instances whose time-indexed encoding would have more than `i64::MAX`
+    /// variables.
     /// Facts are stored in increasing order.
     pub fn try_new(
         num_facts: usize,
@@ -184,6 +186,19 @@ impl BoundedPlanning {
             {
                 return Err(format!("action {action} both adds and deletes fact {fact}").into());
             }
+        }
+        // The reduction to SAT has num_facts * (horizon + 1) + 2 * num_actions * horizon
+        // variables, whose number must fit in i64.
+        let num_actions = preconditions.len();
+        let num_sat_variables = horizon.checked_add(1).and_then(|states| {
+            let facts = num_facts.checked_mul(states)?;
+            let actions = num_actions.checked_mul(horizon)?.checked_mul(2)?;
+            i64::try_from(facts.checked_add(actions)?).ok()
+        });
+        if num_sat_variables.is_none() {
+            return Err(ConstructionError::IntegerOverflow(
+                "the time-indexed encoding has more than i64::MAX variables".into(),
+            ));
         }
         Ok(Self {
             num_facts,

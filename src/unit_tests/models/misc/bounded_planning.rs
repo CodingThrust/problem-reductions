@@ -63,6 +63,22 @@ fn test_bounded_planning_rejects_invalid_instances() {
     );
     assert!(error(vec![], vec![], [vec![], vec![vec![]], vec![]]).contains("1 add effects"));
     assert!(error(vec![], vec![], [vec![], vec![], vec![vec![]]]).contains("1 delete effects"));
+    let horizon = |num_facts, horizon| {
+        BoundedPlanning::try_new(num_facts, vec![], vec![], vec![], vec![], vec![], horizon)
+    };
+    assert!(
+        horizon(0, usize::MAX)
+            .unwrap_err()
+            .to_string()
+            .contains("i64::MAX")
+    );
+    assert!(
+        horizon(2, 1 << 62)
+            .unwrap_err()
+            .to_string()
+            .contains("i64::MAX")
+    );
+    assert!(horizon(1, (1 << 62) - 1).is_ok());
     let json = r#"{"num_facts":1,"initial_state":[1],"goal":[],"preconditions":[],"add_effects":[],"delete_effects":[],"horizon":0}"#;
     assert!(serde_json::from_str::<BoundedPlanning>(json).is_err());
 }

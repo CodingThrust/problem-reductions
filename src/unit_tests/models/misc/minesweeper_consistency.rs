@@ -46,7 +46,9 @@ fn test_minesweeper_consistency_rejects_invalid_instances() {
     assert!(error(2, 3, vec![(0, 3, 1)]).contains("(0, 3) lies outside"));
     assert!(error(2, 3, vec![(0, 0, 9)]).contains("counts 9 mines"));
     assert!(error(2, 3, vec![(0, 0, 1), (0, 0, 1)]).contains("two clues"));
-    assert!(error(usize::MAX, 2, vec![]).contains("overflow"));
+    assert!(error(usize::MAX, 2, vec![]).contains("more cells than i64::MAX"));
+    assert!(error(1 << 32, 1 << 31, vec![]).contains("more cells than i64::MAX"));
+    assert!(MinesweeperConsistency::try_new(1 << 32, (1 << 31) - 1, vec![]).is_ok());
     let json = r#"{"num_rows":1,"num_cols":1,"clues":[[0,1,0]]}"#;
     assert!(serde_json::from_str::<MinesweeperConsistency>(json).is_err());
 }

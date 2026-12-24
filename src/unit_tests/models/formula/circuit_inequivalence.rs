@@ -36,6 +36,11 @@ fn test_circuit_inequivalence_rejects_unavailable_nodes() {
     }
     // A gate may not use itself or a later gate.
     assert!(error(2, vec![], 1, vec![(1, 2), (3, 4)], 1).contains("right gate 1"));
+    let too_many = usize::try_from(i64::MAX).unwrap() + 1;
+    assert!(
+        error(too_many, vec![], 1, vec![], 1).contains("left graph has more nodes than i64::MAX")
+    );
+    assert!(error(usize::MAX, vec![], 1, vec![], 1).contains("more nodes"));
     // Without inputs there is no node for an output.
     assert!(error(0, vec![], 1, vec![], 1).contains("left output"));
     let json = r#"{"num_inputs":1,"left_gates":[[1,2]],"left_output":1,"right_gates":[],"right_output":1}"#;

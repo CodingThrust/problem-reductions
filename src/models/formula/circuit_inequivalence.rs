@@ -83,8 +83,7 @@ impl CircuitInequivalence {
     ///
     /// # Panics
     ///
-    /// Panics if a gate refers to a node that is not earlier, or an output to one
-    /// that does not exist.
+    /// Panics on the inputs that [`CircuitInequivalence::try_new`] rejects.
     pub fn new(
         num_inputs: usize,
         left_gates: Vec<(i64, i64)>,
@@ -103,7 +102,7 @@ impl CircuitInequivalence {
     }
 
     /// Create a new problem, rejecting references to nodes that do not exist or,
-    /// within a gate, are not earlier.
+    /// within a gate, are not earlier, and graphs with more than `i64::MAX` nodes.
     pub fn try_new(
         num_inputs: usize,
         left_gates: Vec<(i64, i64)>,
@@ -115,9 +114,15 @@ impl CircuitInequivalence {
             ("left", &left_gates, left_output),
             ("right", &right_gates, right_output),
         ] {
-            let num_nodes = num_inputs.checked_add(gates.len()).ok_or_else(|| {
-                ConstructionError::IntegerOverflow("the number of nodes overflows usize".into())
-            })?;
+            // Nodes are signed literals, so their number must fit in i64.
+            let num_nodes = num_inputs
+                .checked_add(gates.len())
+                .filter(|&num_nodes| i64::try_from(num_nodes).is_ok())
+                .ok_or_else(|| {
+                    ConstructionError::IntegerOverflow(format!(
+                        "the {side} graph has more nodes than i64::MAX"
+                    ))
+                })?;
             let check = |literal: i64, num_earlier: usize, place: String| {
                 let known = literal != 0
                     && usize::try_from(literal.unsigned_abs())
