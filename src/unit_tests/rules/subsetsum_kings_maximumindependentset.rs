@@ -50,6 +50,9 @@ fn test_subsetsum_to_kings_maximumindependentset_closed_loop() {
         (vec![1, 1, 2], 3),
         (vec![2, 2, 2], 3),
         (vec![3, 1, 2], 7),
+        // Four items exercise the even-length parity path.
+        (vec![1, 2, 1, 3], 5),
+        (vec![2, 2, 2, 2], 3),
     ] {
         check_closed_loop(&sizes, target);
     }

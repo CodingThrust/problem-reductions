@@ -393,8 +393,17 @@ impl ReduceTo<MaximumIndependentSet<KingsSubgraph, One>> for SubsetSum {
             .collect();
         let readout = readout
             .iter()
-            .map(|site| (index[site], sizes.len() <= 2))
-            .collect();
+            .map(|site| {
+                index
+                    .get(site)
+                    .map(|&vertex| (vertex, sizes.len() <= 2))
+                    .ok_or_else(|| {
+                        ReductionError::invalid_target::<Self, Target>(
+                            "a readout site is missing from the layout",
+                        )
+                    })
+            })
+            .collect::<Result<_, _>>()?;
         Ok(ReductionSubsetSumToKingsMIS {
             target: MaximumIndependentSet::new(
                 KingsSubgraph::new(sites.clone()),
