@@ -14904,6 +14904,52 @@ The following reductions to Integer Linear Programming are straightforward formu
   as its source truth value. Target feasibility maps to the source Boolean value.
 ]
 
+#let oit_ksat = load-example("OneInThreeSatisfiability", "KSatisfiability")
+#let oit_ksat_sol = oit_ksat.solutions.at(0)
+#reduction-rule("OneInThreeSatisfiability", "KSatisfiability",
+  example: true,
+  example-target-variant: (k: "K3"),
+  example-caption: [$n = #oit_ksat.source.instance.num_vars$ variables, $m = #sat-num-clauses(oit_ksat.source.instance)$ exactly-one clauses],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(oit_ksat) + " -o one-in-three.json",
+      "pred reduce one-in-three.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate one-in-three.json --config " + cli-config(oit_ksat_sol.source_config),
+    )
+
+    #{
+      let source = oit_ksat.source.instance
+      let clauses = oit_ksat.target.instance.clauses
+      let lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let assignment = oit_ksat_sol.source_config
+      let is-true(l) = if l > 0 { assignment.at(l - 1) } else { not assignment.at(-l - 1) }
+      [
+        *Step 1 -- Source instance.* Exactly one position must be true in each of #source.clauses.map(c => $(#c.literals.map(lit).join($,$))$).join([, ]).
+
+        *Step 2 -- Expand each clause.* Each source clause gives four target clauses: #range(source.clauses.len()).map(j => [clause #(j + 1): #clauses.slice(4 * j, 4 * j + 4).map(show-clause).join([, ])]).join([; ]). The formula has $#oit_ksat.target.instance.num_vars$ variables, $4m = #clauses.len()$ clauses and $12m = #clauses.map(c => c.literals.len()).sum()$ literal positions.
+
+        *Step 3 -- Verify a witness.* Under $(#fmt-values(assignment))$ the only true positions are #source.clauses.map(c => $#c.literals.filter(is-true).map(lit).join($,$)$).join([, ]) in the respective clauses, so every target clause holds #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  An exactly-one constraint @schaefer1978 on three positions is one 3-literal clause together with the three pairwise exclusions. With $n$ variables and $m$ clauses, the target has $n$ variables, $4m$ clauses and $12m$ literal positions. No auxiliary variable is needed.
+][
+  _Construction._ Keep the $n$ variables. For each source clause $(a, b, c)$ add
+  $ (a or b or c), quad (not a or not b or not b), quad (not a or not c or not c), quad (not b or not c or not c). $
+  The target model requires exactly three literal positions, so each two-literal exclusion repeats its last literal. A disjunction is unchanged by repeating one of its literals, so this padding preserves the truth value of the clause under every assignment.
+
+  _Correctness._ Fix an assignment and a source clause, and let $t$ be its number of true positions. ($arrow.r.double$) If $t = 1$, the first target clause holds, and any two distinct positions include a false one, so the three exclusions hold. ($arrow.l.double$) If the four target clauses hold, the first gives $t >= 1$. If $t >= 2$, two distinct positions are both true and their exclusion fails, a contradiction. Hence $t = 1$. The argument counts positions rather than variables, so repeated and opposite literals in a source clause are covered. Applying it to every clause shows that the source solutions are exactly the satisfying assignments of the target.
+
+  _Size derivation._ The variables are unchanged. Each source clause gives four target clauses of three positions each, for $4m$ clauses and $12m$ literal positions. These are equalities for every source instance.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return it unchanged, which is a source solution by the converse direction. The truth value maps identically.
+]
+
 #reduction-rule("Kernel", "ILP", example: true)[
   Encode independence and outgoing absorption with one binary variable per vertex.
   The elementary encoding below follows the two defining kernel conditions.
