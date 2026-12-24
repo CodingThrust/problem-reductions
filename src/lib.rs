@@ -54,9 +54,10 @@ pub mod prelude {
         SimultaneousIncongruences, SparseMatrixCompression,
     };
     pub use crate::models::formula::{
-        BooleanCardinalityConstraints, CNFClause, CircuitSAT, KSatisfiability,
-        Maximum2Satisfiability, NAESatisfiability, NonTautology, OneInThreeSatisfiability,
-        Planar3Satisfiability, QuantifiedBooleanFormulas, RenamableHorn, Satisfiability,
+        BooleanCardinalityConstraints, CNFClause, CircuitInequivalence, CircuitSAT,
+        KSatisfiability, Maximum2Satisfiability, NAESatisfiability, NonTautology,
+        OneInThreeSatisfiability, Planar3Satisfiability, QuantifiedBooleanFormulas, RenamableHorn,
+        Satisfiability,
     };
     pub use crate::models::graph::{
         AcyclicPartition, BalancedCompleteBipartiteSubgraph, BicliqueCover,
@@ -82,14 +83,14 @@ pub mod prelude {
         UndirectedFlowLowerBounds, UndirectedTwoCommodityIntegralFlow,
     };
     pub use crate::models::misc::{
-        AdditionalKey, BinPacking, BinaryConstraintSatisfaction, BoyceCoddNormalFormViolation,
-        CapacityAssignment, CbqRelation, ConjunctiveBooleanQuery, ConjunctiveQueryFoldability,
-        ConsistencyOfDatabaseFrequencyTables, CosineProductIntegration, EnsembleComputation,
-        ExpectedRetrievalCost, Factoring, FlowShopScheduling, GroupingBySwapping,
-        IntegerExpressionMembership, JobShopScheduling, Knapsack, LongestCommonSubsequence,
-        MinimumTardinessSequencing, MultiprocessorScheduling, OpenShopScheduling, PaintShop,
-        Partition, PreemptiveScheduling, ProductionPlanning, QueryArg,
-        RectilinearPictureCompression, ResourceConstrainedScheduling,
+        AdditionalKey, BinPacking, BinaryConstraintSatisfaction, BoundedPlanning,
+        BoyceCoddNormalFormViolation, CapacityAssignment, CbqRelation, ConjunctiveBooleanQuery,
+        ConjunctiveQueryFoldability, ConsistencyOfDatabaseFrequencyTables,
+        CosineProductIntegration, EnsembleComputation, ExpectedRetrievalCost, Factoring,
+        FlowShopScheduling, GroupingBySwapping, IntegerExpressionMembership, JobShopScheduling,
+        Knapsack, LongestCommonSubsequence, MinesweeperConsistency, MinimumTardinessSequencing,
+        MultiprocessorScheduling, OpenShopScheduling, PaintShop, Partition, PreemptiveScheduling,
+        ProductionPlanning, QueryArg, RectilinearPictureCompression, ResourceConstrainedScheduling,
         SchedulingWithIndividualDeadlines, SequencingToMinimizeMaximumCumulativeCost,
         SequencingToMinimizeTardyTaskWeight, SequencingToMinimizeWeightedCompletionTime,
         SequencingToMinimizeWeightedTardiness, SequencingWithDeadlinesAndSetUpTimes,

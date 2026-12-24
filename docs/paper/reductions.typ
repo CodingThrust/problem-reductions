@@ -294,6 +294,9 @@
   "BoundedComponentSpanningForest": [Bounded Component Spanning Forest],
   "BinPacking": [Bin Packing],
   "BinaryConstraintSatisfaction": [Binary Constraint Satisfaction],
+  "BoundedPlanning": [Bounded Planning],
+  "CircuitInequivalence": [Circuit Inequivalence],
+  "MinesweeperConsistency": [Minesweeper Consistency],
   "BoyceCoddNormalFormViolation": [Boyce-Codd Normal Form Violation],
   "BooleanCardinalityConstraints": [Boolean Cardinality Constraints],
   "Clustering": [Clustering],
@@ -5794,6 +5797,32 @@ In all graph problems below, $G = (V, E)$ denotes an undirected graph with $|V| 
 }
 
 #{
+  let x = load-model-example("CircuitInequivalence")
+  let n = x.instance.num_inputs
+  let node(l) = {
+    let v = calc.abs(l)
+    let name = if v <= n { $x_#v$ } else { $g_#(v - n)$ }
+    if l > 0 { name } else { $not #name$ }
+  }
+  let show-graph(gates, output) = [#gates.enumerate().map(((i, (a, b))) => $g_#(i + 1) = #node(a) and #node(b)$).join([, ]) with output #node(output)]
+  [
+    #problem-def("CircuitInequivalence")[
+      Given two single-output and-inverter graphs over the same $n$ inputs, find an input on which their outputs differ. In an and-inverter graph every gate is the AND of two earlier nodes, each possibly negated, and the output is a node or its negation.
+    ][
+    Equivalence checking asks whether a design and its optimized version compute the same function; a solution here is a counterexample. Joining the two outputs into one that is true exactly when they differ goes back to Brand @brand1993, and and-inverter graphs are the standard representation in such tools @kuehlmann2002. Comparing a circuit with one that always outputs 0 is circuit satisfiability, so the problem is NP-complete and nothing better than the $O^*(2^n)$ enumeration of the inputs is known.
+
+    *Example.* The left graph has #show-graph(x.instance.left_gates, x.instance.left_output), which is $x_1 and (x_2 or x_3)$. The right graph has #show-graph(x.instance.right_gates, x.instance.right_output), which is $(x_1 and x_2) or (x_2 and x_3)$. On the input $(#fmt-values(x.optimal_config))$ the left output is 1 and the right output 0.
+
+    #pred-commands(
+      "pred create --example CircuitInequivalence -o circuit-inequivalence.json",
+      "pred solve circuit-inequivalence.json",
+      "pred evaluate circuit-inequivalence.json --config " + cli-config(x.optimal_config),
+    )
+    ]
+  ]
+}
+
+#{
   let x = load-model-example("BooleanCardinalityConstraints")
   let (literals, lower_bounds, upper_bounds) = x.instance
   let sol = x.optimal_config
@@ -8230,6 +8259,50 @@ In all graph problems below, $G = (V, E)$ denotes an undirected graph with $|V| 
         "pred solve cyclic_ordering.json",
         "pred evaluate cyclic_ordering.json --config " + cli-config(config),
       )
+    ]
+  ]
+}
+
+#{
+  let x = load-model-example("BoundedPlanning")
+  let show-set(s) = if s.len() == 0 { $emptyset$ } else { ${#s.map(str).join($, $)}$ }
+  let actions = x.instance.preconditions.zip(x.instance.add_effects, x.instance.delete_effects)
+  [
+    #problem-def("BoundedPlanning")[
+      Given $n$ facts, an initial set of facts, a goal set and $k$ actions with preconditions $"pre"(a)$, add effects $"add"(a)$ and delete effects $"del"(a)$, where $"add"(a) inter "del"(a) = emptyset$, and a horizon $H$, find a sequence of $H$ entries, each an action or idle, that leads from the initial state to a state containing the goal. An action applies in a state $S$ if $"pre"(a) subset.eq S$ and leads to $(S without "del"(a)) union "add"(a)$; idling changes nothing.
+    ][
+    This is sequential STRIPS planning @fikes1971 with grounded actions and a bound on the plan length. Without the bound, deciding whether a plan exists is PSPACE-complete @bylander1994, because shortest plans can be exponentially long. With $H$ steps written out, a plan is a short certificate, and SAT-based planners search for one horizon after another. Breadth-first search over the states takes $O^*(2^n)$ time. For short horizons, enumerating the action sequences is faster.
+
+    *Example.* The facts are 0 (at A), 1 (at B), 2 (has the key) and 3 (the door at A is open). The actions, as (pre, add, del), are #actions.enumerate().map(((i, (p, a, d))) => $a_#i = (#show-set(p), #show-set(a), #show-set(d))$).join([, ]). They move from A to B, move back, take the key at B and open the door. Starting from #show-set(x.instance.initial_state) with goal #show-set(x.instance.goal) and $H = #x.instance.horizon$, the only solution is #x.optimal_config.map(a => $a_#a$).join([, ]).
+
+    #pred-commands(
+      "pred create --example BoundedPlanning -o bounded-planning.json",
+      "pred solve bounded-planning.json",
+      "pred evaluate bounded-planning.json --config " + cli-config(x.optimal_config),
+    )
+    ]
+  ]
+}
+
+#{
+  let x = load-model-example("MinesweeperConsistency")
+  let (num_rows, num_cols, clues) = x.instance
+  let cells = range(num_rows).map(r => range(num_cols).map(c => (r, c))).flatten().chunks(2).map(c => (c.at(0), c.at(1)))
+  let unknown = cells.filter(c => not clues.any(k => k.at(0) == c.at(0) and k.at(1) == c.at(1)))
+  let mines = unknown.enumerate().filter(((i, c)) => x.optimal_config.at(i)).map(((i, c)) => c)
+  [
+    #problem-def("MinesweeperConsistency")[
+      Given a grid with $R$ rows and $C$ columns and a list of clues $(r, c, k)$ on different cells, place mines in the cells without a clue so that the at most eight neighbors of every clue cell $(r, c)$ contain exactly $k$ mines. The total number of mines is not constrained.
+    ][
+    Kaye @kaye2000 proved this problem NP-complete by building logic circuits out of grid positions. Playing the game needs the related inference question, whether a cell is safe in every consistent placement. On a grid, a dynamic program along the longer side only has to remember the mines in the last two lines, which gives $O^*(4^(min(R, C)))$ and hence $O^*(4^sqrt(R C))$ time.
+
+    *Example.* In a $#num_rows times #num_cols$ grid with the clues #clues.map(k => $(#k.map(str).join($, $))$).join([, ]), mines at #mines.map(c => $(#c.at(0), #c.at(1))$).join([, ]) are a solution.
+
+    #pred-commands(
+      "pred create --example MinesweeperConsistency -o minesweeper.json",
+      "pred solve minesweeper.json",
+      "pred evaluate minesweeper.json --config " + cli-config(x.optimal_config),
+    )
     ]
   ]
 }
@@ -15613,6 +15686,171 @@ The following reductions to Integer Linear Programming are straightforward formu
   _Size derivation._ The degrees sum to $2m$. The counters add at most $2m$ variables and $6m$ binary clauses. The first two families have $2m + n$ clauses with $4m + n + 2m$ literal occurrences, and the edges give $2m$ clauses with $5m$ occurrences.
 
   _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return the values of the variables $x_e$, which form a solution by the converse direction. The truth value maps identically.
+]
+
+#let ci_sat = load-example("CircuitInequivalence", "KSatisfiability")
+#let ci_sat_sol = ci_sat.solutions.at(0)
+#reduction-rule("CircuitInequivalence", "KSatisfiability",
+  example: true,
+  example-target-variant: (k: "K3"),
+  example-caption: [$n = #ci_sat.source.instance.num_inputs$ inputs, $g = #(ci_sat.source.instance.left_gates.len() + ci_sat.source.instance.right_gates.len())$ gates],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(ci_sat) + " -o circuit-inequivalence.json",
+      "pred reduce circuit-inequivalence.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate circuit-inequivalence.json --config " + cli-config(ci_sat_sol.source_config),
+    )
+
+    #{
+      let source = ci_sat.source.instance
+      let clauses = ci_sat.target.instance.clauses
+      let total = clauses.map(c => c.literals.len()).sum()
+      let n = source.num_inputs
+      let left = source.left_gates.len()
+      let g = left + source.right_gates.len()
+      let lit(l) = {
+        let v = calc.abs(l)
+        let x = if v <= n { $x_#v$ } else if v <= n + left { $l_#(v - n)$ } else { $r_#(v - n - left)$ }
+        if l > 0 { x } else { $not #x$ }
+      }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      [
+        *Step 1 -- Source instance.* The left graph computes $x_1 and (x_2 or x_3)$ with $l_1 = not x_2 and not x_3$, $l_2 = x_1 and not l_1$ and output $l_2$. The right graph computes $(x_1 and x_2) or (x_2 and x_3)$ with $r_1 = x_1 and x_2$, $r_2 = x_2 and x_3$, $r_3 = not r_1 and not r_2$ and output $not r_3$.
+
+        *Step 2 -- Encode one gate.* Gate $l_1$ gives #clauses.slice(0, 3).map(show-clause).join([, ]).
+
+        *Step 3 -- Make the outputs differ.* The last two clauses are #clauses.slice(3 * g).map(show-clause).join([ and ]).
+
+        *Step 4 -- Count.* The formula has $n + g = #ci_sat.target.instance.num_vars$ variables, $3g + 2 = #clauses.len()$ clauses and $9g + 6 = #total$ literal positions.
+
+        *Step 5 -- Verify a witness.* On the input $(#fmt-values(ci_sat_sol.source_config))$ the gates $l_1, l_2, r_1, r_2, r_3$ have the values $(#fmt-values(ci_sat_sol.target_config.slice(n)))$, so the outputs are 1 and 0 #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  The Tseitin encoding describes both graphs over shared inputs, and two clauses make the outputs differ. For $n$ inputs and $g$ gates in total, the target has $n + g$ variables, $3g + 2$ clauses and $9g + 6$ literal positions.
+][
+  _Construction._ Introduce a variable for each input and for each gate of either graph; negated nodes become negated literals. For each gate $o = a and b$ add $(a or not o or not o)$, $(b or not o or not o)$ and $(not a or not b or o)$. For the output literals $p$ and $q$ add $(p or q or q)$ and $(not p or not q or not q)$.
+
+  _Correctness._ The three clauses of a gate hold iff $o = a and b$. Fix the inputs. Every gate refers to earlier nodes only, so going through the gates in order shows that the gate clauses hold iff every gate variable has the value of its gate. This extension is unique, and for it $p$ and $q$ are the two outputs. The last two clauses hold iff exactly one of them is true. ($arrow.r.double$) So an input on which the outputs differ extends to a satisfying assignment, ($arrow.l.double$) and the inputs of a satisfying assignment make the outputs differ.
+
+  _Size derivation._ There is one variable per input and gate, three clauses per gate and two more clauses. Every clause has three positions.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return its first $n$ values, an input on which the outputs differ. The truth value maps identically.
+]
+
+#let bp_sat = load-example("BoundedPlanning", "Satisfiability")
+#let bp_sat_sol = bp_sat.solutions.at(0)
+#reduction-rule("BoundedPlanning", "Satisfiability",
+  example: true,
+  example-caption: [$n = #bp_sat.source.instance.num_facts$ facts, $k = #bp_sat.source.instance.preconditions.len()$ actions, $H = #bp_sat.source.instance.horizon$ steps],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(bp_sat) + " -o bounded-planning.json",
+      "pred reduce bounded-planning.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate bounded-planning.json --config " + cli-config(bp_sat_sol.source_config),
+    )
+
+    #{
+      let source = bp_sat.source.instance
+      let clauses = bp_sat.target.instance.clauses
+      let total = clauses.map(c => c.literals.len()).sum()
+      let n = source.num_facts
+      let k = source.preconditions.len()
+      let H = source.horizon
+      let I = (source.preconditions + source.add_effects + source.delete_effects).map(s => s.len()).sum()
+      let facts = n * (H + 1)
+      let lit(l) = {
+        let v = calc.abs(l)
+        let x = if v <= facts { $f_(#calc.quo(v - 1, n), #calc.rem(v - 1, n))$ } else if v <= facts + k * H { $o_(#calc.quo(v - facts - 1, k), #calc.rem(v - facts - 1, k))$ } else { $s_#(v - facts - k * H)$ }
+        if l > 0 { x } else { $not #x$ }
+      }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      [
+        *Step 1 -- Source instance.* Facts 0 to 3 are "at A", "at B", "has the key" and "door open". Actions 0 and 1 move from A to B and back, action 2 takes the key at B and action 3 opens the door at A. Only fact 0 holds initially and fact 3 is the goal.
+
+        *Step 2 -- Initial state.* #clauses.slice(0, n).map(show-clause).join([, ]).
+
+        *Step 3 -- Encode action 0 in step 0.* It needs fact 0, adds fact 1 and deletes fact 0: #clauses.slice(n, n + 3).map(show-clause).join([, ]).
+
+        *Step 4 -- Frame clauses of fact 0 in step 0.* It can appear only through action 1 and disappear only through action 0: #clauses.slice(n + I + 3 * k - 4, n + I + 3 * k - 2).map(show-clause).join([, ]).
+
+        *Step 5 -- Count.* The formula has #bp_sat.target.instance.num_vars variables, #clauses.len() clauses and #total literal occurrences. With $I = #I$ action facts and $g = 1$ goal fact, the bounds are $n(H + 1) + 2k H = #(n * (H + 1) + 2 * k * H)$, $n + g + H(I + 3k + 2n) = #(n + 1 + H * (I + 3 * k + 2 * n))$ and $n + g + H(3I + 6k + 4n) = #(n + 1 + H * (3 * I + 6 * k + 4 * n))$.
+
+        *Step 6 -- Verify a witness.* The selected actions are #bp_sat_sol.source_config.map(a => str(a)).join([, ]): fetch the key, return and open the door #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  Boolean variables describe the state after every step and the action of every step. Frame clauses let a fact change only through an action that causes it. For $n$ facts, $k$ actions, $g$ goal facts, horizon $H$ and $I$ preconditions and effects in total, the target has at most $n(H + 1) + 2k H$ variables, $n + g + H(I + 3k + 2n)$ clauses and $n + g + H(3I + 6k + 4n)$ literal occurrences.
+][
+  _Construction._ Let $f_(t,i)$ say that fact $i$ holds after $t$ steps, for $0 <= t <= H$, and let $o_(t,a)$ say that step $t < H$ takes action $a$. Add unit clauses fixing every $f_(0,i)$ to the initial state and one making $f_(H,i)$ true for each goal fact. For each step $t$ add:
+  - $(not o_(t,a) or f_(t,i))$ for $i in "pre"(a)$, $(not o_(t,a) or f_(t+1,i))$ for $i in "add"(a)$ and $(not o_(t,a) or not f_(t+1,i))$ for $i in "del"(a)$;
+  - an at-most-one counter on the $o_(t,a)$ with its own fresh variables, as in the reduction from Exact Cover by 3-Sets (@thm:ExactCoverBy3Sets-to-Satisfiability);
+  - for each fact $i$ the frame clauses $(f_(t,i) or not f_(t+1,i) or or.big_(a : i in "add"(a)) o_(t,a))$ and $(not f_(t,i) or f_(t+1,i) or or.big_(a : i in "del"(a)) o_(t,a))$.
+
+  _Correctness._ ($arrow.r.double$) Given a solution, let the variables describe its actions and states. At most one action is taken per step, so the counters can be satisfied. The initial, precondition, effect and goal clauses hold by definition, and a fact that changes is added or deleted by the action of that step, so the frame clauses hold. ($arrow.l.double$) A satisfying assignment selects at most one action per step. Let $S_t$ be the facts with $f_(t,i)$ true; $S_0$ is the initial state. If step $t$ selects $a$, then $"pre"(a) subset.eq S_t$, $"add"(a) subset.eq S_(t+1)$ and $"del"(a) inter S_(t+1) = emptyset$. A fact that $a$ neither adds nor deletes has no true $o_(t,a')$ in its frame clauses, so it keeps its value. Hence $S_(t+1)$ is the successor of $S_t$, and an idle step changes nothing by the same argument. The final state contains the goal.
+
+  _Size derivation._ There are $n(H + 1)$ fact, $k H$ action and at most $k H$ counter variables. A step has $I$ precondition and effect clauses with two literals, at most $3k$ counter clauses with two literals, and $2n$ frame clauses with $4n$ literals plus one per effect, of which there are at most $I$. The initial state and the goal add $n + g$ unit clauses.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return for each step the action $a$ with $o_(t,a)$ true, or idle if there is none. The truth value maps identically.
+]
+
+#let ms_sat = load-example("MinesweeperConsistency", "Satisfiability")
+#let ms_sat_sol = ms_sat.solutions.at(0)
+#reduction-rule("MinesweeperConsistency", "Satisfiability",
+  example: true,
+  example-caption: [$#ms_sat.source.instance.num_rows times #ms_sat.source.instance.num_cols$ grid, $q = #ms_sat.source.instance.clues.len()$ clues],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(ms_sat) + " -o minesweeper.json",
+      "pred reduce minesweeper.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate minesweeper.json --config " + cli-config(ms_sat_sol.source_config),
+    )
+
+    #{
+      let source = ms_sat.source.instance
+      let clauses = ms_sat.target.instance.clauses
+      let total = clauses.map(c => c.literals.len()).sum()
+      let lit(l) = {
+        let v = calc.abs(l)
+        let x = $x_#(v - 1)$
+        if l > 0 { x } else { $not #x$ }
+      }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let (first, center, last) = source.clues
+      [
+        *Step 1 -- Source instance.* The clues are #source.clues.map(k => $(#k.map(str).join($, $))$).join([, ]). The unknown cells $(0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1)$ get the variables $x_0, dots, x_5$.
+
+        *Step 2 -- Encode a corner clue.* The first clue has the unknown neighbors $x_0$ and $x_2$ and count 1, which gives #clauses.slice(0, 2).map(show-clause).join([ and ]).
+
+        *Step 3 -- Encode the center clue.* It has all six unknown cells as neighbors and count 3. No four may have mines, and no four may be safe. That is $2 dot binom(6, 4) = #(2 * calc.binom(6, 4))$ clauses, starting with #show-clause(clauses.at(2)).
+
+        *Step 4 -- Count.* The formula has #ms_sat.target.instance.num_vars variables, #clauses.len() clauses and #total literal occurrences, within the bounds $112q = #(112 * source.clues.len())$ and $560q = #(560 * source.clues.len())$.
+
+        *Step 5 -- Verify a witness.* The assignment $(#fmt-values(ms_sat_sol.source_config))$ puts mines at $(0, 1)$, $(0, 2)$ and $(1, 2)$. The corner clues see one mine each and the center three #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  A clue with at most eight unknown neighbors can list the forbidden sets of mines and of safe cells directly, without auxiliary variables. For $n$ unknown cells and $q$ clues, the target has $n$ variables, at most $112q$ clauses and at most $560q$ literal occurrences.
+][
+  _Construction._ Let $x_j$ say that unknown cell $j$ has a mine. For a clue $k$, let $y_1, dots, y_d$ be the variables of its unknown neighbors. If $k > d$ add the empty clause. Otherwise add $(or.big_(i in A) not y_i)$ for every set $A$ of $k + 1$ indices and $(or.big_(i in A) y_i)$ for every set $A$ of $d - k + 1$ indices.
+
+  _Correctness._ Let $k <= d$. A clause of the first kind fails iff $k + 1$ neighbors have mines, and one of the second kind fails iff $d - k + 1$ neighbors are safe, that is, iff fewer than $k$ have mines. So all clauses of the clue hold iff exactly $k$ neighbors have mines. If $k > d$ the clue cannot be met, and the empty clause is false. ($arrow.r.double$, $arrow.l.double$) Hence the solutions are exactly the satisfying assignments.
+
+  _Size derivation._ A clue with $1 <= k <= d$ gives $binom(d, k + 1) + binom(d, k - 1)$ clauses with $(k + 1) binom(d, k + 1) + (d - k + 1) binom(d, k - 1) = d binom(d, k)$ literal occurrences, and one with $k = 0$ gives $d$ unit clauses. For $d <= 8$ the largest values are $56 + 56 = 112$ and $8 dot 70 = 560$, both at $d = 8$ and $k = 4$.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return the assignment. The truth value maps identically.
 ]
 
 #let k2_sat = load-example("KColoring", "KSatisfiability", source-variant: (graph: "SimpleGraph", k: "K2"), target-variant: (k: "K2"))

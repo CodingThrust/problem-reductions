@@ -19,9 +19,9 @@ pub use algebraic::{
 };
 pub use decision::Decision;
 pub use formula::{
-    BooleanCardinalityConstraints, CNFClause, CircuitSAT, KSatisfiability, Maximum2Satisfiability,
-    NAESatisfiability, NonTautology, OneInThreeSatisfiability, Planar3Satisfiability,
-    QuantifiedBooleanFormulas, Quantifier, RenamableHorn, Satisfiability,
+    BooleanCardinalityConstraints, CNFClause, CircuitInequivalence, CircuitSAT, KSatisfiability,
+    Maximum2Satisfiability, NAESatisfiability, NonTautology, OneInThreeSatisfiability,
+    Planar3Satisfiability, QuantifiedBooleanFormulas, Quantifier, RenamableHorn, Satisfiability,
 };
 pub use graph::{
     AcyclicPartition, BalancedCompleteBipartiteSubgraph, BicliqueCover, BiconnectivityAugmentation,
@@ -48,13 +48,13 @@ pub use graph::{
 };
 pub use misc::PartiallyOrderedKnapsack;
 pub use misc::{
-    AdditionalKey, Betweenness, BinPacking, BinaryConstraintSatisfaction, CapacityAssignment,
-    CbqRelation, Clustering, ConjunctiveBooleanQuery, ConjunctiveQueryFoldability,
-    ConsistencyOfDatabaseFrequencyTables, CosineProductIntegration, CyclicOrdering,
-    DynamicStorageAllocation, EnsembleComputation, ExpectedRetrievalCost, Factoring,
-    FeasibleRegisterAssignment, FlowShopScheduling, GroupingBySwapping, IntExpr,
+    AdditionalKey, Betweenness, BinPacking, BinaryConstraintSatisfaction, BoundedPlanning,
+    CapacityAssignment, CbqRelation, Clustering, ConjunctiveBooleanQuery,
+    ConjunctiveQueryFoldability, ConsistencyOfDatabaseFrequencyTables, CosineProductIntegration,
+    CyclicOrdering, DynamicStorageAllocation, EnsembleComputation, ExpectedRetrievalCost,
+    Factoring, FeasibleRegisterAssignment, FlowShopScheduling, GroupingBySwapping, IntExpr,
     IntegerExpressionMembership, JobShopScheduling, Knapsack, KthLargestMTuple,
-    LongestCommonSubsequence, MaximumLikelihoodRanking, MinimumAxiomSet,
+    LongestCommonSubsequence, MaximumLikelihoodRanking, MinesweeperConsistency, MinimumAxiomSet,
     MinimumCodeGenerationOneRegister, MinimumCodeGenerationParallelAssignments,
     MinimumCodeGenerationUnlimitedRegisters, MinimumDecisionTree, MinimumDisjunctiveNormalForm,
     MinimumExternalMacroDataCompression, MinimumFaultDetectionTestSet,

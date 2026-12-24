@@ -4,6 +4,8 @@
 //! - [`AdditionalKey`]: Determine whether a relational schema has an additional candidate key
 //! - [`Betweenness`]: Find a linear ordering satisfying betweenness constraints on triples
 //! - [`BinaryConstraintSatisfaction`]: Choose values from finite domains avoiding forbidden pairs
+//! - [`BoundedPlanning`]: Reach a goal with a bounded number of STRIPS actions
+//! - [`MinesweeperConsistency`]: Place mines so that every revealed count is met
 //! - [`BinPacking`]: Bin Packing (minimize bins)
 //! - [`Clustering`]: Partition elements into bounded-diameter clusters
 //! - [`ClosestString`]: Find a center string minimizing the maximum Hamming distance to a set of equal-length input strings
@@ -118,6 +120,7 @@ pub(crate) fn lehmer_dims(n: usize) -> Vec<usize> {
 }
 mod bin_packing;
 mod binary_constraint_satisfaction;
+mod bounded_planning;
 mod boyce_codd_normal_form_violation;
 mod capacity_assignment;
 pub(crate) mod closest_string;
@@ -140,6 +143,7 @@ mod knapsack;
 mod kth_largest_m_tuple;
 mod longest_common_subsequence;
 pub(crate) mod maximum_likelihood_ranking;
+mod minesweeper_consistency;
 mod minimum_axiom_set;
 mod minimum_code_generation_one_register;
 pub(crate) mod minimum_code_generation_parallel_assignments;
@@ -193,6 +197,7 @@ pub use additional_key::AdditionalKey;
 pub use betweenness::Betweenness;
 pub use bin_packing::BinPacking;
 pub use binary_constraint_satisfaction::BinaryConstraintSatisfaction;
+pub use bounded_planning::BoundedPlanning;
 pub use boyce_codd_normal_form_violation::BoyceCoddNormalFormViolation;
 pub use capacity_assignment::CapacityAssignment;
 pub use closest_string::ClosestString;
@@ -219,6 +224,7 @@ pub use kth_largest_m_tuple::KthLargestMTuple;
 pub use longest_common_subsequence::LongestCommonSubsequence;
 pub(crate) use longest_common_subsequence::is_subsequence;
 pub use maximum_likelihood_ranking::MaximumLikelihoodRanking;
+pub use minesweeper_consistency::MinesweeperConsistency;
 pub use minimum_axiom_set::MinimumAxiomSet;
 pub use minimum_code_generation_one_register::MinimumCodeGenerationOneRegister;
 pub use minimum_code_generation_parallel_assignments::MinimumCodeGenerationParallelAssignments;
@@ -314,6 +320,8 @@ pub(crate) fn canonical_model_example_specs() -> Vec<crate::example_db::specs::M
     specs.extend(flow_shop_scheduling::canonical_model_example_specs());
     specs.extend(bin_packing::canonical_model_example_specs());
     specs.extend(binary_constraint_satisfaction::canonical_model_example_specs());
+    specs.extend(bounded_planning::canonical_model_example_specs());
+    specs.extend(minesweeper_consistency::canonical_model_example_specs());
     specs.extend(knapsack::canonical_model_example_specs());
     specs.extend(integer_expression_membership::canonical_model_example_specs());
     specs.extend(subset_product::canonical_model_example_specs());

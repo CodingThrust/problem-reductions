@@ -268,7 +268,7 @@ fn test_list_json_respects_category_filter() {
     assert!(output.status.success());
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let variants = json["variants"].as_array().unwrap();
-    assert_eq!(json["num_types"], 12);
+    assert_eq!(json["num_types"], 13);
     assert!(
         variants
             .iter()
