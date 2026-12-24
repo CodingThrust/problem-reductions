@@ -14754,6 +14754,60 @@ The following reductions to Integer Linear Programming are straightforward formu
   _Solution extraction._ $H = {e : x_e = 1}$.
 ]
 
+#let x3c_sat = load-example("ExactCoverBy3Sets", "Satisfiability")
+#let x3c_sat_sol = x3c_sat.solutions.at(0)
+#reduction-rule("ExactCoverBy3Sets", "Satisfiability",
+  example: true,
+  example-caption: [$u = #x3c_sat.source.instance.universe_size$ elements, $r = #x3c_sat.source.instance.subsets.len()$ subsets],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(x3c_sat) + " -o x3c.json",
+      "pred reduce x3c.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate x3c.json --config " + cli-config(x3c_sat_sol.source_config),
+    )
+
+    #{
+      let u = x3c_sat.source.instance.universe_size
+      let subsets = x3c_sat.source.instance.subsets
+      let r = subsets.len()
+      let clauses = x3c_sat.target.instance.clauses
+      let degree(e) = subsets.filter(s => e in s).len()
+      let lit(l) = {
+        let v = calc.abs(l)
+        let x = if v <= r { $x_#(v - 1)$ } else { $s_#(v - r)$ }
+        if l > 0 { x } else { $not #x$ }
+      }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let first = 1 + calc.max(0, 3 * degree(0) - 4)
+      let selected = x3c_sat_sol.source_config.enumerate().filter(((j, x)) => x).map(((j, x)) => j)
+      [
+        *Step 1 -- Source instance.* The universe is ${0, dots, #(u - 1)}$ with subsets #subsets.enumerate().map(((j, s)) => $S_#j = {#s.map(str).join($, $)}$).join([, ]).
+
+        *Step 2 -- Encode one element.* Element 0 lies in $d_0 = #degree(0)$ subsets. It gives #clauses.slice(0, first).map(show-clause).join([, ]), with counter variables #range(1, degree(0)).map(i => $s_#i$).join([, ]).
+
+        *Step 3 -- Encode the universe.* The degrees are $(#range(u).map(e => str(degree(e))).join($, $))$. Adding the other elements gives $#x3c_sat.target.instance.num_vars$ variables, #clauses.len() clauses and #clauses.map(c => c.literals.len()).sum() literal occurrences, within the bounds $4r = #(4 * r)$, $u + 9r = #(u + 9 * r)$ and $21r = #(21 * r)$.
+
+        *Step 4 -- Verify a witness.* The first $r$ values $(#fmt-values(x3c_sat_sol.source_config))$ select #selected.map(j => $S_#j$).join([ and ]), which partition the universe. The stored values of the counter variables are $(#fmt-values(x3c_sat_sol.target_config.slice(r)))$ #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  Every element must lie in exactly one selected subset. One clause per element requires a selected subset, and the sequential counter of Sinz @sinz2005 forbids two. For $u$ elements and $r$ subsets, the target has at most $4r$ variables, $u + 9r$ clauses and $21r$ literal occurrences.
+][
+  _At-most-one counter._ Let $y_1, dots, y_d$ be literals. For $d <= 1$ add nothing. Otherwise introduce fresh variables $s_1, dots, s_(d-1)$ and add $(not y_1 or s_1)$, then $(not y_i or s_i)$, $(not s_(i-1) or s_i)$ and $(not y_i or not s_(i-1))$ for $1 < i < d$, and finally $(not y_d or not s_(d-1))$. These are $3d - 4$ binary clauses. _Claim:_ an assignment to $y$ extends to $s$ satisfying them iff at most one $y_i$ is true. If at most one is true, set $s_i = y_1 or dots or y_i$. Every implication holds, and when $y_i$ is true no earlier literal is, so $s_(i-1)$ is false. Conversely, suppose $y_i$ and $y_j$ are true with $i < j$. Then $s_i$ is true, the implications $s_(k-1) => s_k$ make $s_(j-1)$ true, and $(not y_j or not s_(j-1))$ fails.
+
+  _Construction._ Let $S_0, dots, S_(r-1)$ be the source subsets, possibly with repetitions. Introduce a variable $x_j$ for each $S_j$. For each element $e$, let $y$ list the variables $x_j$ with $e in S_j$. Add the clause $(y_1 or dots or y_(d_e))$ and an at-most-one counter on $y$ with its own fresh variables. An element in no subset gives the empty clause, which is false.
+
+  _Correctness._ ($arrow.r.double$) Given an exact cover, set $x_j$ true iff $S_j$ is selected. Each element has exactly one true $y_i$, so its positive clause holds and, by the claim, its counter variables can be chosen. Different counters share no fresh variables, so the choices combine. ($arrow.l.double$) In a satisfying assignment, the positive clause of each element gives at least one selected subset containing it, and the claim gives at most one. The selected subsets therefore cover every element exactly once.
+
+  _Size derivation._ Let $d_e$ be the number of subsets containing $e$, so $sum_e d_e = 3r$. The counters use $sum_e max(0, d_e - 1) <= 3r$ fresh variables, for at most $4r$ in total. They use at most $sum_e 3 d_e = 9r$ clauses, besides the $u$ positive clauses. The positive clauses have $3r$ literal occurrences and the counter clauses two each, for at most $3r + 18r = 21r$.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the formula. Otherwise return its first $r$ values, which select an exact cover by the converse direction. The truth value maps identically.
+]
+
 #reduction-rule("ExactCoverBy3Sets", "ILP")[
   Each element must be covered by exactly one triple, and the number of selected triples must equal $|U|\/3$.
 ][
@@ -14904,6 +14958,52 @@ The following reductions to Integer Linear Programming are straightforward formu
   as its source truth value. Target feasibility maps to the source Boolean value.
 ]
 
+#let oit_ksat = load-example("OneInThreeSatisfiability", "KSatisfiability")
+#let oit_ksat_sol = oit_ksat.solutions.at(0)
+#reduction-rule("OneInThreeSatisfiability", "KSatisfiability",
+  example: true,
+  example-target-variant: (k: "K3"),
+  example-caption: [$n = #oit_ksat.source.instance.num_vars$ variables, $m = #sat-num-clauses(oit_ksat.source.instance)$ exactly-one clauses],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(oit_ksat) + " -o one-in-three.json",
+      "pred reduce one-in-three.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate one-in-three.json --config " + cli-config(oit_ksat_sol.source_config),
+    )
+
+    #{
+      let source = oit_ksat.source.instance
+      let clauses = oit_ksat.target.instance.clauses
+      let lit(l) = if l > 0 { $x_#l$ } else { $not x_#(-l)$ }
+      let show-clause(c) = $(#c.literals.map(lit).join($or$))$
+      let assignment = oit_ksat_sol.source_config
+      let is-true(l) = if l > 0 { assignment.at(l - 1) } else { not assignment.at(-l - 1) }
+      [
+        *Step 1 -- Source instance.* Exactly one position must be true in each of #source.clauses.map(c => $(#c.literals.map(lit).join($,$))$).join([, ]).
+
+        *Step 2 -- Expand each clause.* Each source clause gives four target clauses: #range(source.clauses.len()).map(j => [clause #(j + 1): #clauses.slice(4 * j, 4 * j + 4).map(show-clause).join([, ])]).join([; ]). The formula has $#oit_ksat.target.instance.num_vars$ variables, $4m = #clauses.len()$ clauses and $12m = #clauses.map(c => c.literals.len()).sum()$ literal positions.
+
+        *Step 3 -- Verify a witness.* Under $(#fmt-values(assignment))$ the only true positions are #source.clauses.map(c => $#c.literals.filter(is-true).map(lit).join($,$)$).join([, ]) in the respective clauses, so every target clause holds #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  An exactly-one constraint @schaefer1978 on three positions is one 3-literal clause together with the three pairwise exclusions. With $n$ variables and $m$ clauses, the target has $n$ variables, $4m$ clauses and $12m$ literal positions. No auxiliary variable is needed.
+][
+  _Construction._ Keep the $n$ variables. For each source clause $(a, b, c)$ add
+  $ (a or b or c), quad (not a or not b or not b), quad (not a or not c or not c), quad (not b or not c or not c). $
+  The target model requires exactly three literal positions, so each two-literal exclusion repeats its last literal. A disjunction is unchanged by repeating one of its literals, so this padding preserves the truth value of the clause under every assignment.
+
+  _Correctness._ Fix an assignment and a source clause, and let $t$ be its number of true positions. ($arrow.r.double$) If $t = 1$, the first target clause holds, and any two distinct positions include a false one, so the three exclusions hold. ($arrow.l.double$) If the four target clauses hold, the first gives $t >= 1$. If $t >= 2$, two distinct positions are both true and their exclusion fails, a contradiction. Hence $t = 1$. The argument counts positions rather than variables, so repeated and opposite literals in a source clause are covered. Applying it to every clause shows that the source solutions are exactly the satisfying assignments of the target.
+
+  _Size derivation._ The variables are unchanged. Each source clause gives four target clauses of three positions each, for $4m$ clauses and $12m$ literal positions. These are equalities for every source instance.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the target formula. Otherwise return it unchanged, which is a source solution by the converse direction. The truth value maps identically.
+]
+
 #reduction-rule("Kernel", "ILP", example: true)[
   Encode independence and outgoing absorption with one binary variable per vertex.
   The elementary encoding below follows the two defining kernel conditions.
@@ -14924,6 +15024,51 @@ The following reductions to Integer Linear Programming are straightforward formu
 
   _Solution extraction._ Validate target feasibility and return the selected
   vertices as a Boolean vector. Target feasibility maps to the source Boolean value.
+]
+
+#let ker_sat = load-example("Kernel", "Satisfiability")
+#let ker_sat_sol = ker_sat.solutions.at(0)
+#reduction-rule("Kernel", "Satisfiability",
+  example: true,
+  example-caption: [$n = #ker_sat.source.instance.graph.num_vertices$ vertices, $m = #ker_sat.source.instance.graph.arcs.len()$ arcs],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(ker_sat) + " -o kernel.json",
+      "pred reduce kernel.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate kernel.json --config " + cli-config(ker_sat_sol.source_config),
+    )
+
+    #{
+      let n = ker_sat.source.instance.graph.num_vertices
+      let arcs = ker_sat.source.instance.graph.arcs
+      let m = arcs.len()
+      let clauses = ker_sat.target.instance.clauses
+      let selected = ker_sat_sol.target_config.enumerate().filter(((v, x)) => x).map(((v, x)) => v)
+      let show-clause(c) = $(#c.literals.map(l => if l > 0 { $x_#(l - 1)$ } else { $not x_#(-l - 1)$ }).join($or$))$
+      [
+        *Step 1 -- Source instance.* The digraph has $n = #n$ vertices and the $m = #m$ arcs ${#arcs.map(((u, v)) => $(#u, #v)$).join($, $)}$.
+
+        *Step 2 -- Independence clauses.* One per arc: #clauses.slice(0, m).map(show-clause).join([, ]).
+
+        *Step 3 -- Absorption clauses.* One per vertex: #clauses.slice(m).map(show-clause).join([, ]). The formula has $n = #ker_sat.target.instance.num_vars$ variables, $n + m = #clauses.len()$ clauses and $n + 3m = #clauses.map(c => c.literals.len()).sum()$ literal occurrences.
+
+        *Step 4 -- Verify a witness.* The assignment $(#fmt-values(ker_sat_sol.target_config))$ selects ${#fmt-values(selected)}$. Every arc has an unselected endpoint, and #range(n).filter(u => u not in selected).map(u => [vertex $#u$ is absorbed by $#arcs.filter(((a, b)) => a == u and b in selected).at(0).at(1)$]).join([, ]) #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  The two conditions defining a kernel @chvatal1973 are clauses over one variable per vertex. With $n$ vertices and $m$ arcs the formula has $n$ variables, $n + m$ clauses and $n + 3m$ literal occurrences. This is the clausal form of the direct ILP encoding.
+][
+  _Construction._ Let $G = (V, A)$ be the source digraph, without self-loops or repeated arcs. Introduce a variable $x_v$ for each $v in V$. For each arc $(u, v) in A$ add the independence clause $(not x_u or not x_v)$. For each vertex $u in V$ add the absorption clause $(x_u or or.big_((u, v) in A) x_v)$, which is the unit clause $(x_u)$ when $u$ is a sink.
+
+  _Correctness._ ($arrow.r.double$) Let $K$ be a kernel and set $x_v$ true iff $v in K$. Independence puts an endpoint of every arc outside $K$, so each independence clause holds. The absorption clause of $u in K$ holds through $x_u$. If $u in.not K$, there is an arc $(u, v)$ with $v in K$, and the clause holds through $x_v$. ($arrow.l.double$) Let $x$ satisfy the formula and let $K = {v : x_v}$. An arc with both endpoints in $K$ would falsify its independence clause, so $K$ is independent. If $u in.not K$, the absorption clause of $u$ has another true literal $x_v$ with $(u, v) in A$, so $v in K$ absorbs $u$.
+
+  _Size derivation._ The $m$ independence clauses contribute $2m$ literal occurrences. The absorption clause of $u$ has $1 + deg^+(u)$ literals, and summing over $V$ gives $n + m$. The totals $n$, $n + m$ and $n + 3m$ are equalities for every source instance.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the formula. Otherwise return it unchanged as the vertex selection, which is a kernel by the converse direction. The formula is satisfiable iff a kernel exists, so the truth value maps identically.
 ]
 
 #reduction-rule("NAESatisfiability", "ILP")[
