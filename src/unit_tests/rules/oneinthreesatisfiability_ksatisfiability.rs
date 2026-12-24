@@ -180,52 +180,79 @@ fn solve_through(source: &OneInThreeSatisfiability, entry: &ReductionEntry) -> O
     let outcome = solve(&target, SolverRequest::Default)
         .unwrap_or_else(|error| panic!("{}: {error}", entry.target_name))
         .outcome;
-    let SolveOutcome::Optimal { solution, .. } = outcome else {
+    let SolveOutcome::Optimal {
+        solution,
+        evaluation,
+    } = outcome
+    else {
         return None;
     };
     let solution = downstream.target_solution_from_json(solution).unwrap();
-    // Optimization targets always have an optimum; the rule rejects one that
-    // does not certify the formula.
-    let assignment = downstream.extract_solution_dyn(solution.as_ref()).ok()?;
+    let assignment = match downstream.extract_solution_dyn(solution.as_ref()) {
+        Ok(assignment) => assignment,
+        Err(error) => {
+            // An optimization target always has an optimum, which its rule rejects
+            // when it does not certify the formula. A satisfied target must decode.
+            assert_ne!(evaluation, "Or(true)", "{}: {error}", entry.target_name);
+            return None;
+        }
+    };
     let assignment = assignment.downcast::<Vec<bool>>().unwrap();
     Some(reduction.extract_solution(&assignment).unwrap())
 }
 
-fn assert_witness_survives_every_downstream_rule(source: &OneInThreeSatisfiability) {
-    assert!(downstream_rules().count() > 0);
-    for entry in downstream_rules() {
-        let assignment = solve_through(source, entry)
-            .unwrap_or_else(|| panic!("{} lost a witness", entry.target_name));
-        assert_eq!(
-            source.evaluate(&assignment).unwrap(),
-            Or(true),
-            "{}",
-            entry.target_name
-        );
+/// Checks that every downstream rule except `skipped` returns a source witness
+/// when one exists and none otherwise.
+fn assert_answer_survives_downstream(source: &OneInThreeSatisfiability, skipped: &[&str]) {
+    let feasible = BruteForce::new().solve(source).unwrap().is_some();
+    assert!(downstream_rules().count() > skipped.len());
+    for entry in downstream_rules().filter(|entry| !skipped.contains(&entry.target_name)) {
+        let assignment = solve_through(source, entry);
+        assert_eq!(assignment.is_some(), feasible, "{}", entry.target_name);
+        if let Some(assignment) = assignment {
+            assert_eq!(
+                source.evaluate(&assignment).unwrap(),
+                Or(true),
+                "{}",
+                entry.target_name
+            );
+        }
     }
 }
 
 #[test]
 fn test_padded_repeated_literals_preserve_yes_through_every_downstream_rule() {
     // The formula contains (¬x1, ¬x1, ¬x1) and (¬x1, ¬x2, ¬x2).
-    assert_witness_survives_every_downstream_rule(&one_in_three(2, &[[1, 1, 2]]));
+    assert_answer_survives_downstream(&one_in_three(2, &[[1, 1, 2]]), &[]);
 }
 
 #[test]
 fn test_padded_opposite_literals_preserve_yes_through_every_downstream_rule() {
     // The formula contains the tautology (¬x1, x1, x1).
-    assert_witness_survives_every_downstream_rule(&one_in_three(2, &[[1, -1, 2]]));
+    assert_answer_survives_downstream(&one_in_three(2, &[[1, -1, 2]]), &[]);
 }
 
 #[test]
-fn test_padded_clauses_preserve_no_through_every_downstream_rule() {
-    let source = one_in_three(1, &[[1, 1, 1]]);
-    for entry in downstream_rules() {
-        // Refuting this 50-element ordering takes the ILP too long. Its rule removes
-        // repeated literals first, and its own tests refute the resulting formula.
-        if entry.target_name == "CyclicOrdering" {
-            continue;
-        }
-        assert_eq!(solve_through(&source, entry), None, "{}", entry.target_name);
-    }
+fn test_padded_clauses_preserve_no_through_downstream_rules() {
+    // The 107-element cyclic ordering takes the ILP too long to refute. That rule's
+    // own tests show its clause gadget is infeasible when every literal is false.
+    assert_answer_survives_downstream(&one_in_three(1, &[[1, 1, 1]]), &["CyclicOrdering"]);
+}
+
+#[test]
+fn test_padded_multi_clause_formula_preserves_yes_through_fast_downstream_rules() {
+    // Solving these targets would exceed the time limit for one test.
+    let slow = [
+        "AcyclicPartition",
+        "BicliqueCover",
+        "CyclicOrdering",
+        "TimetableDesign",
+    ];
+    assert_answer_survives_downstream(&canonical_source(), &slow);
+}
+
+#[test]
+fn test_padded_multi_clause_formula_preserves_no_through_fast_downstream_rules() {
+    let slow = ["BicliqueCover", "CyclicOrdering"];
+    assert_answer_survives_downstream(&one_in_three(3, &[[1, 2, 3], [-1, -2, -3]]), &slow);
 }
