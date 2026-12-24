@@ -14926,6 +14926,51 @@ The following reductions to Integer Linear Programming are straightforward formu
   vertices as a Boolean vector. Target feasibility maps to the source Boolean value.
 ]
 
+#let ker_sat = load-example("Kernel", "Satisfiability")
+#let ker_sat_sol = ker_sat.solutions.at(0)
+#reduction-rule("Kernel", "Satisfiability",
+  example: true,
+  example-caption: [$n = #ker_sat.source.instance.graph.num_vertices$ vertices, $m = #ker_sat.source.instance.graph.arcs.len()$ arcs],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(ker_sat) + " -o kernel.json",
+      "pred reduce kernel.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate kernel.json --config " + cli-config(ker_sat_sol.source_config),
+    )
+
+    #{
+      let n = ker_sat.source.instance.graph.num_vertices
+      let arcs = ker_sat.source.instance.graph.arcs
+      let m = arcs.len()
+      let clauses = ker_sat.target.instance.clauses
+      let selected = ker_sat_sol.target_config.enumerate().filter(((v, x)) => x).map(((v, x)) => v)
+      let show-clause(c) = $(#c.literals.map(l => if l > 0 { $x_#(l - 1)$ } else { $not x_#(-l - 1)$ }).join($or$))$
+      [
+        *Step 1 -- Source instance.* The digraph has $n = #n$ vertices and the $m = #m$ arcs ${#arcs.map(((u, v)) => $(#u, #v)$).join($, $)}$.
+
+        *Step 2 -- Independence clauses.* One per arc: #clauses.slice(0, m).map(show-clause).join([, ]).
+
+        *Step 3 -- Absorption clauses.* One per vertex: #clauses.slice(m).map(show-clause).join([, ]). The formula has $n = #ker_sat.target.instance.num_vars$ variables, $n + m = #clauses.len()$ clauses and $n + 3m = #clauses.map(c => c.literals.len()).sum()$ literal occurrences.
+
+        *Step 4 -- Verify a witness.* The assignment $(#fmt-values(ker_sat_sol.target_config))$ selects ${#fmt-values(selected)}$. Every arc has an unselected endpoint, and #range(n).filter(u => u not in selected).map(u => [vertex $#u$ is absorbed by $#arcs.filter(((a, b)) => a == u and b in selected).at(0).at(1)$]).join([, ]) #sym.checkmark.
+      ]
+    }
+
+    *Multiplicity:* The fixture stores one canonical witness.
+  ],
+)[
+  The two conditions defining a kernel @chvatal1973 are clauses over one variable per vertex. With $n$ vertices and $m$ arcs the formula has $n$ variables, $n + m$ clauses and $n + 3m$ literal occurrences. This is the clausal form of the direct ILP encoding.
+][
+  _Construction._ Let $G = (V, A)$ be the source digraph, without self-loops or repeated arcs. Introduce a variable $x_v$ for each $v in V$. For each arc $(u, v) in A$ add the independence clause $(not x_u or not x_v)$. For each vertex $u in V$ add the absorption clause $(x_u or or.big_((u, v) in A) x_v)$, which is the unit clause $(x_u)$ when $u$ is a sink.
+
+  _Correctness._ ($arrow.r.double$) Let $K$ be a kernel and set $x_v$ true iff $v in K$. Independence puts an endpoint of every arc outside $K$, so each independence clause holds. The absorption clause of $u in K$ holds through $x_u$. If $u in.not K$, there is an arc $(u, v)$ with $v in K$, and the clause holds through $x_v$. ($arrow.l.double$) Let $x$ satisfy the formula and let $K = {v : x_v}$. An arc with both endpoints in $K$ would falsify its independence clause, so $K$ is independent. If $u in.not K$, the absorption clause of $u$ has another true literal $x_v$ with $(u, v) in A$, so $v in K$ absorbs $u$.
+
+  _Size derivation._ The $m$ independence clauses contribute $2m$ literal occurrences. The absorption clause of $u$ has $1 + deg^+(u)$ literals, and summing over $V$ gives $n + m$. The totals $n$, $n + m$ and $n + 3m$ are equalities for every source instance.
+
+  _Solution extraction._ Reject an assignment of the wrong length or one that does not satisfy the formula. Otherwise return it unchanged as the vertex selection, which is a kernel by the converse direction. The formula is satisfiable iff a kernel exists, so the truth value maps identically.
+]
+
 #reduction-rule("NAESatisfiability", "ILP")[
   Each clause must have at least one true and at least one false literal, encoded as a pair of linear inequalities per clause.
 ][
