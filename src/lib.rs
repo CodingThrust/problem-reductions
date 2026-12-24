@@ -56,7 +56,7 @@ pub mod prelude {
     pub use crate::models::formula::{
         CNFClause, CircuitSAT, KSatisfiability, Maximum2Satisfiability, NAESatisfiability,
         NonTautology, OneInThreeSatisfiability, Planar3Satisfiability, QuantifiedBooleanFormulas,
-        Satisfiability,
+        RenamableHorn, Satisfiability,
     };
     pub use crate::models::graph::{
         AcyclicPartition, BalancedCompleteBipartiteSubgraph, BicliqueCover,
@@ -81,13 +81,14 @@ pub mod prelude {
         UndirectedTwoCommodityIntegralFlow,
     };
     pub use crate::models::misc::{
-        AdditionalKey, BinPacking, BoyceCoddNormalFormViolation, CapacityAssignment, CbqRelation,
-        ConjunctiveBooleanQuery, ConjunctiveQueryFoldability, ConsistencyOfDatabaseFrequencyTables,
-        CosineProductIntegration, EnsembleComputation, ExpectedRetrievalCost, Factoring,
-        FlowShopScheduling, GroupingBySwapping, IntegerExpressionMembership, JobShopScheduling,
-        Knapsack, LongestCommonSubsequence, MinimumTardinessSequencing, MultiprocessorScheduling,
-        OpenShopScheduling, PaintShop, Partition, PreemptiveScheduling, ProductionPlanning,
-        QueryArg, RectilinearPictureCompression, ResourceConstrainedScheduling,
+        AdditionalKey, BinPacking, BinaryConstraintSatisfaction, BoyceCoddNormalFormViolation,
+        CapacityAssignment, CbqRelation, ConjunctiveBooleanQuery, ConjunctiveQueryFoldability,
+        ConsistencyOfDatabaseFrequencyTables, CosineProductIntegration, EnsembleComputation,
+        ExpectedRetrievalCost, Factoring, FlowShopScheduling, GroupingBySwapping,
+        IntegerExpressionMembership, JobShopScheduling, Knapsack, LongestCommonSubsequence,
+        MinimumTardinessSequencing, MultiprocessorScheduling, OpenShopScheduling, PaintShop,
+        Partition, PreemptiveScheduling, ProductionPlanning, QueryArg,
+        RectilinearPictureCompression, ResourceConstrainedScheduling,
         SchedulingWithIndividualDeadlines, SequencingToMinimizeMaximumCumulativeCost,
         SequencingToMinimizeTardyTaskWeight, SequencingToMinimizeWeightedCompletionTime,
         SequencingToMinimizeWeightedTardiness, SequencingWithDeadlinesAndSetUpTimes,
@@ -96,9 +97,10 @@ pub mod prelude {
         SubsetProduct, SubsetSum, SumOfSquaresPartition, Term, ThreePartition, TimetableDesign,
     };
     pub use crate::models::set::{
-        ComparativeContainment, ConsecutiveSets, ExactCoverBy3Sets, IntegerKnapsack,
-        MaximumSetPacking, MinimumCardinalityKey, MinimumHittingSet, MinimumSetCovering,
-        PrimeAttributeName, RootedTreeStorageAssignment, SetBasis, SetSplitting,
+        ComparativeContainment, ConsecutiveSets, ExactCoverBy3Sets, GeneralizedExactCover,
+        IntegerKnapsack, MaximumSetPacking, MinimumCardinalityKey, MinimumHittingSet,
+        MinimumSetCovering, PrimeAttributeName, RootedTreeStorageAssignment, SetBasis,
+        SetSplitting,
     };
 
     // Core traits

@@ -213,7 +213,8 @@ where
 }
 
 crate::declare_variants! {
-    default MonochromaticTriangle<SimpleGraph> => "2^num_edges",
+    // Two 3-SAT clauses per triangle over one variable per edge, solved by biased-PPSZ.
+    default MonochromaticTriangle<SimpleGraph> => "1.307^num_edges",
 }
 
 crate::register_brute_force! {

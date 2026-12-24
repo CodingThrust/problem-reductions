@@ -9,6 +9,7 @@
 //! - [`OneInThreeSatisfiability`]: Exactly one literal true per clause (1-in-3 SAT)
 //! - [`Planar3Satisfiability`]: 3-SAT restricted to planar variable-clause incidence graphs
 //! - [`CircuitSAT`]: Boolean circuit satisfiability
+//! - [`RenamableHorn`]: Flip variables so that every clause becomes Horn
 //! - [`QuantifiedBooleanFormulas`]: Quantified Boolean Formulas (QBF) — PSPACE-complete
 
 pub(crate) mod circuit;
@@ -19,6 +20,7 @@ pub(crate) mod non_tautology;
 pub(crate) mod one_in_three_satisfiability;
 pub(crate) mod planar_3_satisfiability;
 pub(crate) mod qbf;
+pub(crate) mod renamable_horn;
 pub(crate) mod sat;
 
 pub use circuit::{Assignment, BooleanExpr, BooleanOp, Circuit, CircuitSAT};
@@ -29,6 +31,7 @@ pub use non_tautology::NonTautology;
 pub use one_in_three_satisfiability::OneInThreeSatisfiability;
 pub use planar_3_satisfiability::Planar3Satisfiability;
 pub use qbf::{QuantifiedBooleanFormulas, Quantifier};
+pub use renamable_horn::RenamableHorn;
 pub use sat::{CNFClause, Satisfiability};
 
 #[cfg(feature = "example-db")]
@@ -43,5 +46,6 @@ pub(crate) fn canonical_model_example_specs() -> Vec<crate::example_db::specs::M
     specs.extend(one_in_three_satisfiability::canonical_model_example_specs());
     specs.extend(planar_3_satisfiability::canonical_model_example_specs());
     specs.extend(qbf::canonical_model_example_specs());
+    specs.extend(renamable_horn::canonical_model_example_specs());
     specs
 }
