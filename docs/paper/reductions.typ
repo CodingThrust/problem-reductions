@@ -14784,11 +14784,11 @@ The following reductions to Integer Linear Programming are straightforward formu
       [
         *Step 1 -- Source instance.* The universe is ${0, dots, #(u - 1)}$ with subsets #subsets.enumerate().map(((j, s)) => $S_#j = {#s.map(str).join($, $)}$).join([, ]).
 
-        *Step 2 -- Encode one element.* Element 0 lies in $d_0 = #degree(0)$ subsets. It gives #clauses.slice(0, first).map(show-clause).join([, ]), where $s_1$ and $s_2$ are its counter variables.
+        *Step 2 -- Encode one element.* Element 0 lies in $d_0 = #degree(0)$ subsets. It gives #clauses.slice(0, first).map(show-clause).join([, ]), with counter variables #range(1, degree(0)).map(i => $s_#i$).join([, ]).
 
         *Step 3 -- Encode the universe.* The degrees are $(#range(u).map(e => str(degree(e))).join($, $))$. Adding the other elements gives $#x3c_sat.target.instance.num_vars$ variables, #clauses.len() clauses and #clauses.map(c => c.literals.len()).sum() literal occurrences, within the bounds $4r = #(4 * r)$, $u + 9r = #(u + 9 * r)$ and $21r = #(21 * r)$.
 
-        *Step 4 -- Verify a witness.* The first $r$ values $(#fmt-values(x3c_sat_sol.source_config))$ select #selected.map(j => $S_#j$).join([ and ]), which partition the universe. All #x3c_sat_sol.target_config.slice(r).len() counter variables are true in the stored witness #sym.checkmark.
+        *Step 4 -- Verify a witness.* The first $r$ values $(#fmt-values(x3c_sat_sol.source_config))$ select #selected.map(j => $S_#j$).join([ and ]), which partition the universe. The stored values of the counter variables are $(#fmt-values(x3c_sat_sol.target_config.slice(r)))$ #sym.checkmark.
       ]
     }
 

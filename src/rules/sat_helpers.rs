@@ -76,6 +76,9 @@ impl SatVariableAllocator {
 /// Fresh variable `s_i` is implied by any true literal among the first `i`.
 /// For `d >= 2` literals it adds `d - 1` variables and `3d - 4` binary clauses;
 /// for fewer it adds nothing. A repeated literal counts once per occurrence.
+///
+/// Every input variable must already be counted by `variables`; otherwise a
+/// fresh variable could coincide with an input.
 pub(crate) fn at_most_one(
     literals: &[i64],
     variables: &mut SatVariableAllocator,
