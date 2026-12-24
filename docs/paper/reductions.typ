@@ -431,6 +431,7 @@
   "MaximumLikelihoodRanking": [Maximum Likelihood Ranking],
   "OptimumCommunicationSpanningTree": [Optimum Communication Spanning Tree],
   "SquareTiling": [Square Tiling],
+  "Maximum2x2SquarePacking": [Maximum $2 times 2$ Square Packing],
 )
 
 // Definition label: "def:<ProblemName>" — each definition block must have a matching label
@@ -11295,6 +11296,27 @@ In all graph problems below, $G = (V, E)$ denotes an undirected graph with $|V| 
 }
 
 #{
+  let x = load-model-example("Maximum2x2SquarePacking")
+  let grid = x.instance.grid
+  let config = x.optimal_config
+  [
+    #problem-def("Maximum2x2SquarePacking")[
+      Given an $H times W$ bitmap $M$ with $M_(r,c) in {0, 1}$, a _square_ at position $(r, c)$, $0 <= r < H - 1$, $0 <= c < W - 1$, covers the four cells $(r + i, c + j)$ with $i, j in {0, 1}$. Find a largest set of squares that cover only available cells, those with $M = 1$, and pairwise share no cell.
+    ][
+      Packing $2 times 2$ squares in a region of the grid models placing nonoverlapping copies of a fixed pattern, for example atoms or image matches on a lattice. Packing unit squares in a simple polygon is NP-hard even for orthogonally convex grid polygons, in the $2 times 2$ form on the unit grid @abrahamsen2024. Two squares overlap exactly when both coordinates of their corners differ by at most one, so the problem is maximum independent set on the King's subgraph of the legal positions, and exact algorithms for that problem apply.
+
+      *Example.* The bitmap has rows #grid.map(row => row.map(c => if c {"1"} else {"0"}).join()).join(", "). Of its $#((grid.len() - 1) * (grid.at(0).len() - 1))$ positions, the six at $(0, 0)$, $(0, 1)$, $(0, 2)$, $(1, 1)$, $(1, 2)$, $(1, 3)$ are legal. Every square covers two cells of row 1, which has only five, so no three squares are disjoint. The witness $(#fmt-values(config))$ places squares at $(0, 0)$ and $(1, 2)$, which is optimal with value $2$.
+
+      #pred-commands(
+        "pred create --example Maximum2x2SquarePacking -o packing.json",
+        "pred solve packing.json",
+        "pred evaluate packing.json --config " + cli-config(config),
+      )
+    ]
+  ]
+}
+
+#{
   let x = load-model-example("SquareTiling")
   let nc = x.instance.num_colors
   let tiles = x.instance.tiles
@@ -13358,6 +13380,32 @@ These constructions use the checked sparse penalty and extraction contracts abov
   _Correctness._ Both problems ask for an assignment satisfying the same clauses. ($arrow.r.double$) An assignment satisfying the source satisfies the target. ($arrow.l.double$) An assignment satisfying the target satisfies the source, whose planarity does not constrain assignments.
 
   _Solution extraction._ Identity.
+]
+
+#let sp_mis = load-example("Maximum2x2SquarePacking", "MaximumIndependentSet")
+#reduction-rule("Maximum2x2SquarePacking", "MaximumIndependentSet",
+  example: true,
+  example-caption: [The $3 times 5$ bitmap of the model example],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(sp_mis) + " -o packing.json",
+      "pred path " + problem-spec(sp_mis.source) + " " + problem-spec(sp_mis.target) + " --limit 1 -o paths.json",
+      "jq '.paths[0]' paths.json > route.json",
+      "pred reduce packing.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+    )
+    *Example.* The six legal squares become the sites #sp_mis.target.instance.graph.positions.map(p => $(#p.at(0), #p.at(1))$).join(", "). The independent set $(#fmt-values(sp_mis.solutions.at(0).target_config))$ selects sites $(0, 0)$ and $(1, 2)$, the packing $(#fmt-values(sp_mis.solutions.at(0).source_config))$ over all eight positions.
+  ],
+)[
+  Each legal square becomes one King's site at its top-left cell. Packings and independent sets correspond one to one and have equal size, with no gadgets and no offset.
+][
+  _Construction._ Let $L$ be the set of positions $(r, c)$ whose four cells are available. The target is the King's subgraph with one unit-weight site at each $(r, c) in L$.
+
+  _Correctness._ Squares at $(r, c)$ and $(r', c')$ share a cell iff $|r - r'| <= 1$ and $|c - c'| <= 1$, since each covers two consecutive rows and two consecutive columns. That is exactly King's adjacency of the two sites. ($arrow.r.double$) A packing of $k$ squares uses only positions in $L$, pairwise nonadjacent, so its sites form an independent set of size $k$. ($arrow.l.double$) An independent set of $k$ sites gives $k$ legal squares that pairwise share no cell. The optima are therefore equal.
+
+  _Solution extraction._ Require an independent set, then select the positions of its sites; all other positions stay unselected.
+
+  _Size._ There are $|L|$ sites, at most $(H - 1)(W - 1)$. Every site has at most eight neighbors, so there are at most $4|L|$ edges.
 ]
 
 #let sat_kc = load-example("Satisfiability", "KColoring")

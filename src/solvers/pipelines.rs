@@ -380,6 +380,12 @@ register_ilp_pipeline! {
 }
 
 register_ilp_pipeline! {
+    ("Maximum2x2SquarePacking", []),
+    ("MaximumIndependentSet", [("graph", "KingsSubgraph"), ("weight", "One")]),
+    ("ILP", [("variable", "bool"), ("coefficient", "i64"), ("bounds", "general")]),
+}
+
+register_ilp_pipeline! {
     ("MaximumIndependentSet", [("graph", "KingsSubgraph"), ("weight", "i64")]),
     ("ILP", [("variable", "bool"), ("coefficient", "i64"), ("bounds", "general")]),
 }

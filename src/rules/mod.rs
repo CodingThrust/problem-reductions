@@ -100,6 +100,7 @@ pub(crate) mod maxcut_minimumcutintoboundedsets;
 pub(crate) mod maxcut_minimummatrixcover;
 pub(crate) mod maximum2satisfiability_maxcut;
 pub(crate) mod maximum2satisfiability_maximumindependentset;
+pub(crate) mod maximum2x2squarepacking_maximumindependentset;
 mod maximumclique_casts;
 pub(crate) mod maximumclique_maximumindependentset;
 mod maximumcokplex_casts;
@@ -520,6 +521,7 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     specs.extend(satisfiability_nontautology::canonical_rule_example_specs());
     specs.extend(spinglass_maxcut::canonical_rule_example_specs());
     specs.extend(spinglass_qubo::canonical_rule_example_specs());
+    specs.extend(maximum2x2squarepacking_maximumindependentset::canonical_rule_example_specs());
     specs.extend(squaretiling_maximumindependentset::canonical_rule_example_specs());
     specs.extend(subsetsum_closestvectorproblem::canonical_rule_example_specs());
     specs.extend(subsetsum_integerexpressionmembership::canonical_rule_example_specs());
