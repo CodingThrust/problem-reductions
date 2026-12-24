@@ -618,11 +618,13 @@
 // or the exact edge when both variants are given
 #let find-edge(source, target, source-variant: none, target-variant: none) = {
   if source-variant != none and target-variant != none {
-    return _edges-by-source-name.at(source, default: ()).find(e => (
+    let edge = _edges-by-source-name.at(source, default: ()).find(e => (
       e.target-name == target
         and graph-data.nodes.at(e.source).variant == source-variant
         and graph-data.nodes.at(e.target).variant == target-variant
     ))
+    assert(edge != none, message: "No reduction " + source + " -> " + target + " with the given variants")
+    return edge
   }
   let fwd = _edge-by-pair.at(source + "->" + target, default: none)
   if fwd != none { fwd }
@@ -641,7 +643,10 @@
     if node.variant.weight == "i64" { parts.push("weighted") }
     else if node.variant.weight == "f64" { parts.push("real-weighted") }
   }
-  if "k" in node.variant { parts.push[$k$-ary] }
+  if "k" in node.variant {
+    let k = node.variant.k.slice(1)
+    if k == "N" { parts.push[$k$-ary] } else { parts.push[$k = #k$] }
+  }
   if parts.len() > 0 { [#base (#parts.join(", "))] } else { base }
 }
 
@@ -690,7 +695,7 @@
   let tgt-lbl = label("def:" + target)
   let parameters = if edge != none and edge.parameters.len() > 0 { edge.parameters } else { none }
   let thm-lbl = label("thm:" + detail-key(source, source-variant) + "-to-" + detail-key(target, target-variant))
-  covered-rules.update(old => old + ((source, target),))
+  covered-rules.update(old => old + ((source, target, thm-lbl, src-disp, tgt-disp),))
 
   [
     #v(1em)
@@ -775,12 +780,10 @@
     let tgt = display-name.at(r.at(1), default: [#r.at(1)])
     repr(src) + " → " + repr(tgt)
   })
-  for (source, target) in sorted-rules {
-    let results = query(label("thm:" + source + "-to-" + target))
+  for (.., thm-lbl, src-disp, tgt-disp) in sorted-rules {
+    let results = query(thm-lbl)
     if results.len() > 0 {
       let loc = results.first().location()
-      let src-disp = display-name.at(source, default: source)
-      let tgt-disp = display-name.at(target, default: target)
       entries.push(box(width: 1fr, link(loc)[#src-disp #sym.arrow.r #tgt-disp #box(width: 1fr, repeat[.]) #loc.page()]))
     }
   }
@@ -800,12 +803,10 @@
     let src = display-name.at(r.at(0), default: [#r.at(0)])
     repr(tgt) + " ← " + repr(src)
   })
-  for (source, target) in sorted-rules {
-    let results = query(label("thm:" + source + "-to-" + target))
+  for (.., thm-lbl, src-disp, tgt-disp) in sorted-rules {
+    let results = query(thm-lbl)
     if results.len() > 0 {
       let loc = results.first().location()
-      let src-disp = display-name.at(source, default: source)
-      let tgt-disp = display-name.at(target, default: target)
       entries.push(box(width: 1fr, link(loc)[#tgt-disp #sym.arrow.l #src-disp #box(width: 1fr, repeat[.]) #loc.page()]))
     }
   }
