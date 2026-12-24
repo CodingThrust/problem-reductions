@@ -13076,6 +13076,40 @@ _Solution extraction and bounds._ Decode a string permutation, concatenate with 
   _Solution extraction._ Return the first $n$ variables (discard auxiliary $y_(i j)$).
 ]
 
+#let dq_di = load-example("DecisionQUBO", "DecisionILP")
+#let dq_di_sol = dq_di.solutions.at(0)
+#reduction-rule("DecisionQUBO", "DecisionILP",
+  example: true,
+  example-caption: [Three-variable QUBO threshold query.],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(dq_di) + " -o qubo.json",
+      "pred path " + problem-spec(dq_di.source) + " " + problem-spec(dq_di.target) + " --limit 1 -o paths.json",
+      "jq '.paths[0]' paths.json > route.json",
+      "pred reduce qubo.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+    )
+    *Example.* The source minimizes $-x_0 - x_1 - x_2 + 2 x_0 x_1 + 2 x_1 x_2$ and asks for a value of at most #dq_di.source.instance.bound.
+    The target has #dq_di.target.instance.inner.variables.len() variables, the last two being the products, and #dq_di.target.instance.inner.constraints.len() constraints.
+    The assignment $bold(x) = (1, 0, 1)$ makes both products zero and has value $-2$, so its target witness is $(#fmt-values(dq_di_sol.target_config))$.
+    With bound $-3$ the answer is NO: choosing $x_1$ and any other variable adds $2$, so no assignment goes below $-2$.
+  ],
+)[
+  Asks whether a QUBO with integer coefficients has an assignment of value at most $B$. The McCormick linearization that turns QUBO into an integer program keeps the objective value of every assignment, so the same bound $B$ serves the integer program.
+][
+  _Construction._ Let $Q in ZZ^(n times n)$ be upper triangular with $m$ nonzero off-diagonal entries. Keep $x_0, dots, x_(n-1)$ and add a binary variable $y_(i j)$ for each $i < j$ with $Q_(i j) != 0$, with constraints $y_(i j) <= x_i$, $y_(i j) <= x_j$ and $y_(i j) >= x_i + x_j - 1$. Minimize $sum_i Q_(i i) x_i + sum_(i<j) Q_(i j) y_(i j)$ with bound $B$.
+
+  _Correctness._ For binary values the three constraints hold iff $y_(i j) = x_i x_j$. Hence every $bold(x)$ extends to exactly one feasible point, and its objective equals $bold(x)^top Q bold(x)$.
+  ($arrow.r.double$) If $bold(x)^top Q bold(x) <= B$, this extension is feasible and meets the bound.
+  ($arrow.l.double$) A feasible point meeting the bound has $bold(x)^top Q bold(x)$ as its objective, so $bold(x)$ meets the bound too. The two answers are therefore equal.
+
+  _Solution extraction._ Require a feasible target assignment that meets the bound and return its first $n$ values.
+
+  _Size._ The target has $n + m$ variables, $3m$ constraints, $7m$ nonzeros, and constraint coefficients and right-hand sides of magnitude at most $1$.
+
+  _Integer range._ Objective sums use checked 64-bit arithmetic. A sum that leaves this range is reported as an error, both when an assignment is evaluated and when the target is reduced further to Satisfiability. It never becomes a NO answer.
+]
+
 #let cs_ilp = load-example("CircuitSAT", "ILP")
 #let cs_ilp_sol = cs_ilp.solutions.at(0)
 #reduction-rule("CircuitSAT", "ILP",

@@ -50,7 +50,11 @@ where
     }
 }
 
-fn reduce_qubo<C>(source: &QUBO<C>) -> Result<ReductionQUBOToILP<C>, crate::rules::ReductionError>
+/// The McCormick ILP of a QUBO. Its first `num_vars` variables are the QUBO's, and
+/// every feasible point has the QUBO's objective value.
+pub(crate) fn linearize_qubo<C>(
+    source: &QUBO<C>,
+) -> Result<ILP<bool, C>, crate::registry::ConstructionError>
 where
     C: ILPCoefficient + crate::variant::VariantParam + From<i8>,
 {
@@ -82,12 +86,7 @@ where
         constraints.extend(mccormick_product(y_k, i, j));
     }
 
-    let target = ILP::new(total_vars, constraints, objective, ObjectiveSense::Minimize)
-        .map_err(crate::rules::ReductionError::construction::<QUBO<C>, ILP<bool, C>>)?;
-    Ok(ReductionQUBOToILP {
-        target,
-        num_original: n,
-    })
+    ILP::new(total_vars, constraints, objective, ObjectiveSense::Minimize)
 }
 
 #[rustfmt::skip]
@@ -105,7 +104,11 @@ macro_rules! impl_qubo_to_ilp {
             type Result = ReductionQUBOToILP<$coefficient>;
 
             fn reduce_to(&self) -> Result<Self::Result, crate::rules::ReductionError> {
-                reduce_qubo(self)
+                Ok(ReductionQUBOToILP {
+                    target: linearize_qubo(self)
+                        .map_err(<Self as ReduceTo<ILP<bool, $coefficient>>>::target_construction)?,
+                    num_original: self.num_vars(),
+                })
             }
         }
     };

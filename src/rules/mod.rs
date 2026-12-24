@@ -1,6 +1,7 @@
 //! Reduction rules between NP-hard problems.
 
 pub(crate) mod decisionilp_sat;
+pub(crate) mod decisionqubo_decisionilp;
 
 pub mod analysis;
 pub mod registry;
@@ -533,6 +534,7 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     );
     specs.extend(crate::models::algebraic::qubo::decision_canonical_rule_example_specs());
     specs.extend(decisionilp_sat::canonical_rule_example_specs());
+    specs.extend(decisionqubo_decisionilp::canonical_rule_example_specs());
     specs.extend(
         crate::models::formula::maximum_2_satisfiability::decision_canonical_rule_example_specs(),
     );
