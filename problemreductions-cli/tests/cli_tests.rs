@@ -9545,6 +9545,45 @@ fn test_create_minimum_multiway_cut_rejects_single_terminal() {
 }
 
 #[test]
+fn test_create_cardinality_accepts_blank_lists() {
+    // A blank row is an empty list, and a blank flat list is empty.
+    let output = pred()
+        .args([
+            "create",
+            "BooleanCardinalityConstraints",
+            "--num-vars",
+            "2",
+            "--literals",
+            ";1,-2",
+            "--lower-bounds",
+            "0,1",
+            "--upper-bounds",
+            "0,1",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["data"]["literals"], serde_json::json!([[], [1, -2]]));
+    let output = pred()
+        .args([
+            "create",
+            "MaximumIndependentSet",
+            "--graph",
+            "0-1",
+            "--weights",
+            " ",
+        ])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+}
+
+#[test]
 fn test_create_and_solve_sequencing_within_intervals_empty_window() {
     let output = pred()
         .args([

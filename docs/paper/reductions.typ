@@ -2009,7 +2009,7 @@ In all graph problems below, $G = (V, E)$ denotes an undirected graph with $|V| 
     #problem-def("EfficientDominatingSet")[
       Given an undirected graph $G = (V, E)$, find a set $D subset.eq V$ with $|D inter N[v]| = 1$ for every vertex $v$, where $N[v]$ contains $v$ and its neighbors.
     ][
-    Such a set is also called a perfect code. Not every graph has one, and deciding whether it exists is NP-complete @brandstadt2012. With one variable per vertex, every closed neighborhood asks for exactly one true variable, so the exact satisfiability algorithm of Hoi @hoi2020 gives $O^*(1.1674^n)$.
+    Such a set is also called a perfect code. Not every graph has one, and deciding whether it exists is NP-complete @bange1988 @brandstadt2012. With one variable per vertex, every closed neighborhood asks for exactly one true variable, so the exact satisfiability algorithm of Hoi @hoi2020 gives $O^*(1.1674^n)$.
 
     *Example.* Take the vertices $0, dots, #(n - 1)$ and the edges #edges.map(e => $#e.at(0) #e.at(1)$).join([, ]). The set ${#range(n).filter(v => sol.at(v)).map(str).join($, $)}$ is a solution: vertex 1 dominates $0, 1, 2$ and vertex 4 dominates $3, 4, 5$.
 

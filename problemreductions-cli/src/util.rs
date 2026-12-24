@@ -12,6 +12,9 @@ pub fn parse_positions<T: std::str::FromStr>(pos_str: &str, example: &str) -> Re
 where
     T::Err: std::fmt::Display,
 {
+    if pos_str.trim().is_empty() {
+        return Ok(Vec::new());
+    }
     pos_str
         .split(';')
         .map(|pair| {
@@ -36,11 +39,14 @@ where
 }
 
 // ---------------------------------------------------------------------------
-/// Parse a comma-separated list of values.
+/// Parse a comma-separated list of values. A blank string is the empty list.
 pub fn parse_comma_list<T: std::str::FromStr>(s: &str) -> Result<Vec<T>>
 where
     T::Err: std::fmt::Display,
 {
+    if s.trim().is_empty() {
+        return Ok(Vec::new());
+    }
     s.split(',')
         .map(|v| {
             v.trim()

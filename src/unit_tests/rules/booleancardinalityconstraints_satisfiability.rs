@@ -142,6 +142,19 @@ fn test_booleancardinalityconstraints_to_satisfiability_paper_example() {
 }
 
 #[test]
+fn test_booleancardinalityconstraints_to_satisfiability_sizes_on_long_lists() {
+    // Too long for brute force. Bounds 2 and d - 2 need adders on both sides.
+    for d in [8, 16, 64] {
+        let literals: Vec<i64> = (1..=d).collect();
+        let d = literals.len();
+        for (lower, upper) in [(d - 2, 2), (2, d - 2), (d + 1, 2)] {
+            let source = cardinality(d, &[(&literals, lower, upper)]);
+            assert_parameter_predictions(&source, &reduce(&source));
+        }
+    }
+}
+
+#[test]
 fn test_booleancardinalityconstraints_to_satisfiability_infeasible() {
     // At most one of x1, x2, x3 leaves at most two true variables.
     assert_infeasible(&cardinality(
