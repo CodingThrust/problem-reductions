@@ -48,6 +48,15 @@ fn test_kcoloring_k2_to_ksatisfiability_closed_loop() {
 }
 
 #[test]
+fn test_kcoloring_k2_to_ksatisfiability_reads_true_as_color_one() {
+    let reduction = reduce(&coloring(2, vec![(0, 1)]));
+    assert_eq!(
+        reduction.extract_solution(&vec![false, true]).unwrap(),
+        [0, 1]
+    );
+}
+
+#[test]
 fn test_kcoloring_k2_to_ksatisfiability_structure() {
     let reduction = reduce(&coloring(2, vec![(1, 0)]));
     let literals: Vec<_> = reduction
