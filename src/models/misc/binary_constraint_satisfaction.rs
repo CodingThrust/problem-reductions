@@ -197,9 +197,9 @@ impl<K: KValue> crate::solvers::BruteForceProblem for BinaryConstraintSatisfacti
 }
 
 crate::declare_variants! {
-    // A solution is an independent set of size num_variables in the conflict graph
-    // on all values, with each domain made a clique (Xiao and Nagamochi, 2017).
-    default BinaryConstraintSatisfaction<KN> => "1.1996^num_values",
+    // Randomized O((0.4518 d)^num_variables) for d > 3 values per variable (Beigel
+    // and Eppstein, 2005); (0.4518 d)^(1 / d) is at most 1.1809, reached at d = 6.
+    default BinaryConstraintSatisfaction<KN> => "1.1809^num_values",
     // (3,2)-CSP algorithm of Beigel and Eppstein (2005).
     BinaryConstraintSatisfaction<K3> => "1.3645^num_variables",
     // Equivalent to 2-SAT (Aspvall, Plass and Tarjan, 1979).

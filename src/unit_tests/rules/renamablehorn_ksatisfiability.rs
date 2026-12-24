@@ -113,6 +113,14 @@ fn test_renamablehorn_to_ksatisfiability_every_short_clause() {
 }
 
 #[test]
+fn test_renamablehorn_to_ksatisfiability_long_clause() {
+    // Five distinct literals, so the counter has 3 * 5 - 4 clauses.
+    let source = renamable_horn(5, &[&[1, -2, 3, 4, -5]]);
+    assert_equivalent_on_all_assignments(&source);
+    assert_eq!(target_literals(&source).len(), 11);
+}
+
+#[test]
 fn test_renamablehorn_to_ksatisfiability_infeasible() {
     assert_infeasible(&renamable_horn(
         3,

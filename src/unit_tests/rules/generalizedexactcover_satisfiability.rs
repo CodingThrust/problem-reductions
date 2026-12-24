@@ -112,6 +112,14 @@ fn test_generalizedexactcover_to_satisfiability_all_small_instances() {
 }
 
 #[test]
+fn test_generalizedexactcover_to_satisfiability_long_column() {
+    // Five rows cover the column, so its counter has 3 * 5 - 4 clauses.
+    let source = cover(1, 0, &[&[0], &[0], &[0], &[0], &[0]]);
+    assert_equivalent_on_all_assignments(&source);
+    assert_eq!(target_literals(&source).len(), 1 + 11);
+}
+
+#[test]
 fn test_generalizedexactcover_to_satisfiability_infeasible() {
     // Primary columns 0 and 1 force two rows that share secondary column 3.
     assert_infeasible(&cover(3, 1, &[&[0, 3], &[1, 3], &[2]]));

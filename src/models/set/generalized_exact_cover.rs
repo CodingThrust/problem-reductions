@@ -194,7 +194,8 @@ impl crate::solvers::BruteForceProblem for GeneralizedExactCover {
 
 crate::declare_variants! {
     // Exact satisfiability in O(1.1674^n) (Hoi, 2020) with one variable per row
-    // and one slack variable per secondary column.
+    // and one slack variable per secondary column. Enumerating 2^num_rows is faster
+    // when there are more than about 3.5 secondary columns per row.
     default GeneralizedExactCover => "1.1674^(num_rows + num_secondary_columns)",
 }
 
