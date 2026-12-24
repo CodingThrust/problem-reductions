@@ -1,3 +1,5 @@
+use crate::models::formula::CNFClause;
+
 #[derive(Debug)]
 pub(crate) struct SatVariableAllocator {
     reduction: &'static str,
@@ -65,6 +67,33 @@ impl SatVariableAllocator {
     pub(crate) fn num_vars(&self) -> usize {
         usize::try_from(self.next - 1).expect("SAT variable count fits usize")
     }
+}
+
+/// Clauses that hold for some values of their fresh variables iff at most one
+/// of `literals` is true.
+///
+/// This is the sequential counter of Sinz (CP 2005, section 2) for bound one.
+/// Fresh variable `s_i` is implied by any true literal among the first `i`.
+/// For `d >= 2` literals it adds `d - 1` variables and `3d - 4` binary clauses;
+/// for fewer it adds nothing. A repeated literal counts once per occurrence.
+pub(crate) fn at_most_one(
+    literals: &[i64],
+    variables: &mut SatVariableAllocator,
+) -> Result<Vec<CNFClause>, crate::registry::ConstructionError> {
+    let [first, middle @ .., last] = literals else {
+        return Ok(Vec::new());
+    };
+    let prefix = variables.allocate_many(middle.len() + 1)?;
+    let mut clauses = vec![CNFClause::new(vec![-first, prefix[0]])];
+    for (literal, seen) in middle.iter().zip(prefix.windows(2)) {
+        clauses.extend([
+            CNFClause::new(vec![-literal, seen[1]]),
+            CNFClause::new(vec![-seen[0], seen[1]]),
+            CNFClause::new(vec![-literal, -seen[0]]),
+        ]);
+    }
+    clauses.push(CNFClause::new(vec![-last, -prefix[middle.len()]]));
+    Ok(clauses)
 }
 
 #[cfg(test)]
