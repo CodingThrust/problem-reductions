@@ -112,7 +112,8 @@ pub(crate) fn at_most_one(
 /// per zero bit of `bound` then rejects outputs above it.
 ///
 /// For `d` literals it adds at most `2d` variables, `7d` clauses and `25d`
-/// literal occurrences. A repeated literal counts once per occurrence, and
+/// literal occurrences; the last bound needs `d < 2^62`, which holds for every
+/// slice of `i64`. A repeated literal counts once per occurrence, and
 /// every input variable must already be counted by `variables`.
 pub(crate) fn at_most(
     literals: &[i64],
