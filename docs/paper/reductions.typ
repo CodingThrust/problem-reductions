@@ -17471,6 +17471,53 @@ The following reductions to Integer Linear Programming are straightforward formu
   caption: [Unit disk mappings of the Petersen graph. Blue: weight 1, red: weight 2, green: weight 3.],
 ) <fig:petersen-mapping>
 
+#let kings-ilp = load-example("MaximumIndependentSet", "ILP",
+  source-variant: (graph: "KingsSubgraph", weight: "i64"),
+  target-variant: (bounds: "general", coefficient: "i64", variable: "bool"),
+)
+#let kings-ilp-sol = kings-ilp.solutions.at(0)
+#reduction-rule("MaximumIndependentSet", "ILP",
+  example: true,
+  example-source-variant: (graph: "KingsSubgraph", weight: "i64"),
+  example-target-variant: (bounds: "general", coefficient: "i64", variable: "bool"),
+  example-caption: [Six weighted King's-graph sites and their $2 times 2$ blocks.],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(kings-ilp) + " -o kings.json",
+      "pred solve kings.json",
+      "pred evaluate kings.json --config " + cli-config(kings-ilp-sol.source_config),
+    )
+    *Example.* The sites are #kings-ilp.source.instance.graph.positions.map(p => $(#p.at(0), #p.at(1))$).join(", "),
+    with weights $(#fmt-values(kings-ilp.source.instance.weights))$. The ILP has
+    #kings-ilp.target.instance.variables.len() variables and
+    #kings-ilp.target.instance.constraints.len() block constraints, on the variable sets
+    #kings-ilp.target.instance.constraints.map(c => ${#c.terms.map(t => str(t.at(0))).join(", ")}$).join(", ").
+    The first three join the center site $(1, 1)$ to two sides of the plus shape, and the last
+    also contains the corner site $(2, 2)$. The center is adjacent to every other site, so an
+    independent set is either the center alone, of weight $9$, or avoids it; without the center the best weight is $3 + 5 = 8$.
+    The stored optimum is $bold(x) = (#fmt-values(kings-ilp-sol.source_config))$.
+  ],
+)[
+  Applies to King's subgraphs with unit or integer weights. Two sites are adjacent exactly when some $2 times 2$ block of the grid contains both, so an independent set is a set of sites with at most one in each block. This gives one linear constraint per block, instead of one per edge.
+][
+  _Construction._ Let $V$ be the set of vertices, where $v$ has position $(r_v, c_v)$ and weight $w_v$. For integers $a, b$, let $B_(a,b)$ be the set of vertices with $r_v in {a, a+1}$ and $c_v in {b, b+1}$. Discard blocks with fewer than two vertices, and blocks whose vertices all lie in another kept block; of equal blocks keep one. With $cal(B)$ the remaining blocks, solve
+  $
+    max quad & sum_(v in V) w_v x_v \
+    "subject to" quad & sum_(v in B) x_v <= 1 quad forall B in cal(B) \
+    & x_v in {0, 1} quad forall v in V.
+  $
+
+  _Correctness._ Vertices $u != v$ are adjacent iff $|r_u - r_v| <= 1$ and $|c_u - c_v| <= 1$, that is, iff both lie in $B_(a,b)$ for $a = min(r_u, r_v)$ and $b = min(c_u, c_v)$. Every discarded block with two vertices is contained in a kept one, so this also holds for the blocks in $cal(B)$.
+  ($arrow.r.double$) An independent set has at most one vertex in each block, because two vertices of a block are adjacent. Its indicator vector is feasible with objective equal to its weight.
+  ($arrow.l.double$) If $bold(x)$ is feasible and $u, v$ are adjacent, some kept block contains both, so $x_u + x_v <= 1$. The selected vertices are therefore independent, with weight equal to the objective. The two optima agree for all integer weights, including negative ones.
+
+  _Tightness._ A set of pairwise adjacent sites spans at most two rows and two columns, so it lies in one block. The kept blocks are thus the maximal cliques of the graph, and the linear relaxation is at least as tight as the one with a constraint per edge.
+
+  _Solution extraction._ Require a feasible assignment and return ${v : x_v = 1}$.
+
+  _Size._ There are $|V|$ variables. Every vertex lies in four blocks, so the constraints have at most $4|V|$ nonzeros; each has at least two, so there are at most $2|V|$ constraints. All coefficients are $1$.
+]
+
 #reduction-rule("MaximumIndependentSet", "TriangularSubgraph")[
   @nguyen2023 The same copy-line principle as the King's subgraph reduction applies, but on a triangular lattice. The triangular geometry offers a denser packing of neighbors (each node has 6 neighbors vs. 8 in the King's grid), which requires redesigned crossing and simplifier gadgets but preserves the same asymptotic overhead. The resulting graph is a unit disk graph under the triangular metric, suitable for hardware architectures based on triangular lattice connectivity.
 ][

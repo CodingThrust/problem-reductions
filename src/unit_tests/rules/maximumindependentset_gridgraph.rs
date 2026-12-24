@@ -134,40 +134,6 @@ fn test_mis_simple_one_to_kings_one_all_four_vertex_graphs() {
     }
 }
 
-/// Solve MIS on a King's graph exactly. The 2x2 blocks are its maximal cliques, so
-/// one row per block is much stronger than one row per edge.
-fn solve_kings_mis(target: &MaximumIndependentSet<KingsSubgraph, One>) -> Vec<bool> {
-    use crate::models::algebraic::{ILP, LinearConstraint, ObjectiveSense};
-    use std::collections::BTreeMap;
-
-    let positions = target.graph().positions();
-    let mut blocks = BTreeMap::<(i64, i64), Vec<(usize, i64)>>::new();
-    for (vertex, &(row, column)) in positions.iter().enumerate() {
-        for corner in [(0, 0), (0, 1), (1, 0), (1, 1)] {
-            blocks
-                .entry((row - corner.0, column - corner.1))
-                .or_default()
-                .push((vertex, 1));
-        }
-    }
-    let ilp = ILP::<bool>::new(
-        positions.len(),
-        blocks
-            .into_values()
-            .map(|block| LinearConstraint::le(block, 1))
-            .collect(),
-        (0..positions.len()).map(|vertex| (vertex, 1)).collect(),
-        ObjectiveSense::Maximize,
-    )
-    .unwrap();
-    crate::solvers::ILPSolver::new()
-        .solve(&ilp)
-        .unwrap()
-        .iter()
-        .map(|&value| value == 1)
-        .collect()
-}
-
 #[test]
 fn test_mis_simple_one_to_kings_one_accepts_every_vertex_order() {
     use crate::rules::AggregateReductionResult;
@@ -186,7 +152,7 @@ fn test_mis_simple_one_to_kings_one_accepts_every_vertex_order() {
     ] {
         let reduction = ReductionISSimpleOneToGridOne::with_order(&source, &order).unwrap();
         let target = ReductionResult::target_problem(&reduction);
-        let solution = solve_kings_mis(target);
+        let solution = crate::solvers::ILPSolver::new().solve(target).unwrap();
         let value = target.evaluate(&solution).unwrap();
         assert_eq!(reduction.extract_value(value), optimum, "{order:?}");
         let extracted = reduction.extract_solution(&solution).unwrap();
@@ -268,7 +234,7 @@ where
     let chain = graph.reduce_along_path(&path, source).unwrap().unwrap();
     assert!(chain.has_value_mapping());
     let target: &Target = chain.target_problem();
-    let solution = solve_kings_mis(target);
+    let solution = crate::solvers::ILPSolver::new().solve(target).unwrap();
     let outcome = SolveOutcome::Optimal {
         evaluation: target.evaluate(&solution).unwrap().to_string(),
         solution: serde_json::to_value(solution).unwrap(),

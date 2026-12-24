@@ -234,6 +234,7 @@ pub(crate) mod integralflowwithmultipliers_ilp;
 pub(crate) mod isomorphicspanningtree_ilp;
 pub(crate) mod kclique_ilp;
 pub(crate) mod kernel_ilp;
+pub(crate) mod kings_maximumindependentset_ilp;
 pub(crate) mod knapsack_ilp;
 pub(crate) mod lengthboundeddisjointpaths_ilp;
 pub(crate) mod longestcircuit_ilp;
@@ -614,6 +615,7 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
         specs.extend(maximumcontactmapoverlap_ilp::canonical_rule_example_specs());
         specs.extend(maximumdomaticnumber_ilp::canonical_rule_example_specs());
         specs.extend(maximumedgeweightedkclique_ilp::canonical_rule_example_specs());
+        specs.extend(kings_maximumindependentset_ilp::canonical_rule_example_specs());
         specs.extend(maximumleafspanningtree_ilp::canonical_rule_example_specs());
         specs.extend(maximummatching_ilp::canonical_rule_example_specs());
         specs.extend(maximumsetpacking_ilp::canonical_rule_example_specs());

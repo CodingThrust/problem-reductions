@@ -376,10 +376,11 @@ register_ilp_pipeline! {
 
 register_ilp_pipeline! {
     ("MaximumIndependentSet", [("graph", "KingsSubgraph"), ("weight", "One")]),
-    ("MaximumIndependentSet", [("graph", "UnitDiskGraph"), ("weight", "One")]),
-    ("MaximumIndependentSet", [("graph", "SimpleGraph"), ("weight", "One")]),
-    ("MaximumIndependentSet", [("graph", "SimpleGraph"), ("weight", "i64")]),
-    ("MaximumClique", [("graph", "SimpleGraph"), ("weight", "i64")]),
+    ("ILP", [("variable", "bool"), ("coefficient", "i64"), ("bounds", "general")]),
+}
+
+register_ilp_pipeline! {
+    ("MaximumIndependentSet", [("graph", "KingsSubgraph"), ("weight", "i64")]),
     ("ILP", [("variable", "bool"), ("coefficient", "i64"), ("bounds", "general")]),
 }
 
@@ -392,14 +393,6 @@ register_ilp_pipeline! {
 register_ilp_pipeline! {
     ("MaximumIndependentSet", [("graph", "UnitDiskGraph"), ("weight", "One")]),
     ("MaximumIndependentSet", [("graph", "SimpleGraph"), ("weight", "One")]),
-    ("MaximumIndependentSet", [("graph", "SimpleGraph"), ("weight", "i64")]),
-    ("MaximumClique", [("graph", "SimpleGraph"), ("weight", "i64")]),
-    ("ILP", [("variable", "bool"), ("coefficient", "i64"), ("bounds", "general")]),
-}
-
-register_ilp_pipeline! {
-    ("MaximumIndependentSet", [("graph", "KingsSubgraph"), ("weight", "i64")]),
-    ("MaximumIndependentSet", [("graph", "UnitDiskGraph"), ("weight", "i64")]),
     ("MaximumIndependentSet", [("graph", "SimpleGraph"), ("weight", "i64")]),
     ("MaximumClique", [("graph", "SimpleGraph"), ("weight", "i64")]),
     ("ILP", [("variable", "bool"), ("coefficient", "i64"), ("bounds", "general")]),
