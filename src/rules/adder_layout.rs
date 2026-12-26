@@ -98,7 +98,9 @@ impl Layout {
         for pair in corners.windows(2) {
             let (mut p, end) = (pair[0], pair[1]);
             let step = ((end.0 - p.0).signum(), (end.1 - p.1).signum());
-            while p != end {
+            // A segment that is not along a lattice direction ends away from
+            // `end`, and the resulting gap fails the layout check.
+            for _ in 0..(end.0 - p.0).abs().max((end.1 - p.1).abs()) {
                 let q = (p.0 + step.0, p.1 + step.1);
                 *self.points.entry(p).or_default() += 1;
                 *self.points.entry(q).or_default() += 1;

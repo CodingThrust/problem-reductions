@@ -34,7 +34,7 @@
   let idx = (:)
   for e in _graph-edges-resolved {
     let key = e.source-name + "->" + e.target-name
-    if key not in idx { idx.insert(key, e) }
+    if key in idx { idx.at(key).push(e) } else { idx.insert(key, (e,)) }
   }
   idx
 }
@@ -615,11 +615,15 @@
   #lbl]
 }
 
-// Find edge in graph-data by source/target names (O(1) lookup via pair index)
-#let find-edge(source, target) = {
-  let fwd = _edge-by-pair.at(source + "->" + target, default: none)
-  if fwd != none { fwd }
-  else { _edge-by-pair.at(target + "->" + source, default: none) }
+// Find the edge in graph-data between two problems whose endpoint variants
+// contain the given key-value pairs; the first edge when no variant is given.
+#let variant-matches(node, wanted) = wanted == none or wanted.pairs().all(((k, v)) => node.variant.at(k, default: none) == v)
+#let find-edge(source, target, source-variant: none, target-variant: none) = {
+  let fwd = _edge-by-pair.at(source + "->" + target, default: ()).filter(e =>
+    variant-matches(graph-data.nodes.at(e.source), source-variant) and
+    variant-matches(graph-data.nodes.at(e.target), target-variant))
+  if fwd.len() > 0 { fwd.first() }
+  else { _edge-by-pair.at(target + "->" + source, default: ()).at(0, default: none) }
 }
 
 // Build display name from a graph-data node (name + variant)
@@ -674,7 +678,7 @@
     ]
   }
   let arrow = sym.arrow.r
-  let edge = find-edge(source, target)
+  let edge = find-edge(source, target, source-variant: source-variant, target-variant: target-variant)
   let src-disp = if edge != none { variant-display(graph-data.nodes.at(edge.source)) }
                  else { display-name.at(source) }
   let tgt-disp = if edge != none { variant-display(graph-data.nodes.at(edge.target)) }
@@ -13408,7 +13412,7 @@ These constructions use the checked sparse penalty and extraction contracts abov
 ][
   _Lattice._ Sites are axial coordinates $(x, y)$ with $y$ downward and neighbors $(x plus.minus 1, y)$, $(x, y plus.minus 1)$ and $plus.minus (x + 1, y - 1)$. They are stored as $("row", "col") = (x + ceil(y \/ 2), y)$, shifted to nonnegative values by an even column shift; both preserve adjacency.
 
-  _Pieces._ Points, bounds, wire edges and terminals are as in the King's construction. The gadgets are:
+  _Pieces._ Points, bounds, wire edges and terminals are as in the King's construction. The gadgets, drawn in axial coordinates (row $y$, column $x$), are:
   #align(center, grid(columns: 4, column-gutter: 2em, align: top,
     raw("..C......\n.oooo....\nAoo.oo...\n.o...ooo.\n.oooo..oE\n.oo.ooo..\nBoo...o..\n..o...o..\n.o....ooF\n.D......."),
     raw("........\n...ooooB\nAoo..oo.\n.....o..\n.....o..\n....oo..\n..ooooo.\n.C....D."),
@@ -13417,11 +13421,11 @@ These constructions use the checked sparse penalty and extraction contracts abov
   ))
   Their maximum independent sets are exactly those with: full adder ($beta = 29$) $E = 1 - F$ and $A + B + (1 - C) = (1 - D) + 2F$; parity gadget ($beta = 16$) $A + B + C + D$ even; crossing ($beta = 19$) $A = B$ and $C = 1 - D$; tap ($beta = 4$, a six-cycle) $A = B$ and $C = D = 1 - A$. Every other pin pattern scores at most $beta - 1$. The King's crossing uses both diagonals of a unit square, which the triangular lattice lacks; exhaustive search finds no crossing in a $7 times 6$ box.
 
-  _Construction ($n >= 3$)._ Cell $(i, j)$ is translated by $(25 j - 19 i, 38 i)$. It contains a full adder at $(0, 0)$, a parity gadget at $(-10, -16)$, crossings at $(7, -17)$ and $(1, -9)$, a crossing at $(-6, 11)$ unless $i = n - 1$, a crossing at $(-16, -9)$ unless $j = 0$, and a tap at $(-5, -6)$ if $a_(i,j) = 1$. Wire paths connect: $D$ of cell $(i - 1, j)$ to $C$ (11 edges, 3 vertical crossings); $F$ of cell $(i, j - 1)$ to $B$ (18 edges); $E$ of cell $(i, j - 1)$ to the parity input $C$ (8 edges, one vertical crossing, so $C$ carries $F$); tap $D$ to the adder input $A$ (10 edges); tap $C$ to the parity input $D$ (5 edges); the parity output $B$ of cell $(i, j - 1)$ to the parity input $A$ (11 edges, one horizontal crossing). The selection strand enters the first tap from $r_i = (-8, -6)$ of cell $(i, 0)$ by 5 edges, links consecutive taps by 10 edges and two horizontal crossings (a 10-edge path replaces a missing tap), and closes through a return strand. The parity path turns between rows alternately at the right and the left end. Terminals $0$ fix the top pin $(14, -17)$ of row $0$, the carry input $B$ and parity input $C$ of column $0$, the carry output $F$ of column $B - 1$, the adder input $A$ and parity input $D$ of cells with $a_(i,j) = 0$, and the start of the parity path; terminals $1$ fix the carry output $E$ of column $B - 1$. Terminals fix $D$ of row $n - 1$ to $1 - T_j$ and the end $p$ of the parity path to $e = d mod 2$, and $K = (d + e) \/ 2$.
+  _Construction ($n >= 3$)._ Cell $(i, j)$ is translated by $(25 j - 19 i, 38 i)$. It contains a full adder at $(0, 0)$, a parity gadget at $(-10, -16)$, crossings at $(7, -17)$ and $(1, -9)$, a crossing at $(-6, 11)$ unless $i = n - 1$, a crossing at $(-16, -9)$ unless $j = 0$, and a tap at $(-5, -6)$ if $a_(i,j) = 1$. Wire paths connect: $D$ of cell $(i - 1, j)$ to $C$ (11 edges, 3 vertical crossings); $F$ of cell $(i, j - 1)$ to $B$ (18 edges); $E$ of cell $(i, j - 1)$ to the parity input $C$ (8 edges, one vertical crossing, so $C$ carries $F$); tap $D$ to the adder input $A$ (10 edges); tap $C$ to the parity input $D$ (5 edges); the parity output $B$ of cell $(i, j - 1)$ to the parity input $A$ (11 edges, one horizontal crossing). The selection strand enters the first tap from $r_i = (-8, -6)$ of cell $(i, 0)$ by 5 edges, links consecutive taps by 10 edges and two horizontal crossings (a 10-edge path replaces a missing tap), and closes through a return strand. The parity path turns between rows alternately at the right and the left end. Terminals $0$ fix the top pin $(14, -17)$ of row $0$, the carry input $B$ and parity input $C$ of column $0$, the carry output $F$ of column $B - 1$, the adder input $A$ and parity input $D$ of cells with $a_(i,j) = 0$, and the start of the parity path; terminals $1$ fix the carry output $E$ of column $B - 1$. Terminals fix $D$ of row $n - 1$ to $1 - T_j$ and the end $p$ of the parity path to $e = d mod 2$, where $d$ is the sum of the bounds of all other pieces, and $K = (d + e) \/ 2$.
 
   _Construction ($n <= 2$)._ For $n = 0$ the target is empty and $K = [T > 0]$. Otherwise append $a_1 = 0$ if $n = 1$ and let $M = 2(B + 1)$ and $W = 8 M + 4$. The upper cycle has a facing run on $y = 0$ from $x = 0$ to $W$, a return run on $y = -2$ from $x = 1$ to $W + 1$, and the sites $(W + 1, -1)$, $(0, -1)$. In slot $s < M$ the facing run replaces $(e_s + 1, 0)$ by $(e_s, 1), (e_s + 1, 1)$ with $e_s = 8 s + 2 + u_s$. The lower cycle is built the same way with $e_s = 8 s + 1 + v_s$ and mapped by $(x, y) arrow.bar (x + y, 3 - y)$. Let the disagreeing pairs of bit $floor(s \/ 2)$ be the $(x', y')$ with bit $floor(s \/ 2)$ of $x' a_0$ and of $(T - y' a_1) mod 2^(B+1)$ different. Then $(u_s, v_s) = (4, 1)$ if there are none, $(4, 4)$ if all four disagree, and otherwise, for the pair $(x', y')$ of index $s mod 2$ in lexicographic order, $u_s = 4 + (y' xor 1 xor (s mod 2))$ and $v_s = u_s - 2$ if $x' = y'$, else $u_s + 1$. Then $K$ is half the number of sites, and $r_0 = (1, 0)$, $r_1 = (1, 3)$.
 
-  _Correctness._ For $n >= 3$ the argument of the King's construction applies: every site receives two points, every lattice edge lies in a piece, the cells touch only neighboring cells and the tap region stays inside its cell, so $alpha <= K$ and $|S| = K$ forces every piece to its bound. The wires then give the adder relation with $x_i = [r_i in S]$, since $r_i$ reaches the tap by an odd path and the tap output reaches the adder by an even one. For $n <= 2$ each cycle is chordless and even, so $alpha <= K$ with equality only for alternating cycles. With two disagreeing pairs a slot adds a single edge between the bumps, which joins exactly its listed pair, since at a bump abscissa $z$ the occupied upper and lower sites have index parities $z + 1 + s$ and $z + s$; with four, each slot excludes three pairs and the surviving pair differs between the two slots of a bit. Hence the phases extend to $K$ sites iff $a_0 x_0 equiv T - a_1 x_1$ modulo $2^(B+1)$.
+  _Correctness._ For $n >= 3$ the argument of the King's construction applies: every site receives two points, every lattice edge lies in a piece, the cells touch only neighboring cells and the tap region stays inside its cell, so $alpha <= K$ and $|S| = K$ forces every piece to its bound. The wires then give the adder relation with $x_i = [r_i in S]$, since $r_i$ reaches the tap by an odd path and the tap output reaches the adder by an even one. For $n <= 2$ each cycle is chordless and even, so $alpha <= K$ with equality only for alternating cycles. With two disagreeing pairs a slot adds a single edge between the bumps, which joins exactly its listed pair, since at a bump abscissa $z$ the occupied upper and lower sites have index parities $z + 1 + s$ and $z + s$; with four, each slot excludes three pairs and the surviving pair differs between the two slots of a bit. Hence the phases extend to $K$ sites iff $a_0 x_0 equiv T - a_1 x_1$ modulo $2^(B+1)$, which is equality since $|a_0 x_0 + a_1 x_1 - T| < 2^(B+1)$.
 
   _Solution extraction._ Require an independent set of size $K$; select item $i$ iff $r_i$ is occupied.
 
