@@ -3,7 +3,7 @@ use crate::models::algebraic::{Comparison, ILP, ObjectiveSense};
 use crate::models::misc::{ResourceConstrainedScheduling, ThreePartition};
 use crate::models::set::ThreeDimensionalMatching;
 use crate::rules::{ReduceTo, ReductionGraph, ReductionResult};
-use crate::solvers::{BruteForce, ILPSolveError, ILPSolver};
+use crate::solvers::{BruteForce, ILPSolver};
 use crate::traits::Problem;
 use crate::types::Or;
 
@@ -138,11 +138,15 @@ fn test_threedimensionalmatching_to_ilp_direct_path_beats_indirect_chain() {
     let direct_source = direct.extract_solution(&direct_solution).unwrap();
 
     assert_eq!(problem.evaluate(&direct_source).unwrap(), Or(true));
-    let indirect_solution = solver.solve(indirect.target_problem());
-    assert!(
-        matches!(indirect_solution, Err(ILPSolveError::InvalidSolution(_))),
-        "the numerically unstable indirect ILP should be rejected: {indirect_solution:?}"
-    );
+    // The linear 3DM -> 3-Partition encoding keeps the chain numerically
+    // small enough for the ILP backend, but the direct ILP stays smaller.
+    let indirect_solution = solver
+        .solve(indirect.target_problem())
+        .expect("indirect ILP should solve");
+    let schedule = indirect.extract_solution(&indirect_solution).unwrap();
+    let partition = to_resource_constrained.extract_solution(&schedule).unwrap();
+    let indirect_source = to_three_partition.extract_solution(&partition).unwrap();
+    assert_eq!(problem.evaluate(&indirect_source).unwrap(), Or(true));
     assert!(direct.target_problem().num_vars() < indirect.target_problem().num_vars());
     assert!(
         direct.target_problem().constraints().len() < indirect.target_problem().constraints().len()
