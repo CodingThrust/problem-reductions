@@ -15731,7 +15731,7 @@ The following reductions to Integer Linear Programming are straightforward formu
     *Multiplicity:* The fixture stores one canonical witness.
   ],
 )[
-  The Tseitin encoding describes both graphs over shared inputs, and two clauses make the outputs differ. For $n$ inputs and $g$ gates in total, the target has $n + g$ variables, $3g + 2$ clauses and $9g + 6$ literal positions.
+  The Tseitin encoding @tseitin1983 describes both graphs over shared inputs, and two clauses make the outputs differ, as in Brand's miter @brand1993. For $n$ inputs and $g$ gates in total, the target has $n + g$ variables, $3g + 2$ clauses and $9g + 6$ literal positions.
 ][
   _Construction._ Introduce a variable for each input and for each gate of either graph; negated nodes become negated literals. For each gate $o = a and b$ add $(a or not o or not o)$, $(b or not o or not o)$ and $(not a or not b or o)$. For the output literals $p$ and $q$ add $(p or q or q)$ and $(not p or not q or not q)$.
 
@@ -15788,7 +15788,7 @@ The following reductions to Integer Linear Programming are straightforward formu
     *Multiplicity:* The fixture stores one canonical witness.
   ],
 )[
-  Boolean variables describe the state after every step and the action of every step. Frame clauses let a fact change only through an action that causes it. For $n$ facts, $k$ actions, $g$ goal facts, horizon $H$ and $I$ preconditions and effects in total, the target has at most $n(H + 1) + 2k H$ variables, $n + g + H(I + 3k + 2n)$ clauses and $n + g + H(3I + 6k + 4n)$ literal occurrences.
+  This is the linear encoding of planning as satisfiability @kautz1992 with explanatory frame axioms @kautz1996: Boolean variables describe the state after every step and the action of every step, and frame clauses let a fact change only through an action that causes it. For $n$ facts, $k$ actions, $g$ goal facts, horizon $H$ and $I$ preconditions and effects in total, the target has at most $n(H + 1) + 2k H$ variables, $n + g + H(I + 3k + 2n)$ clauses and $n + g + H(3I + 6k + 4n)$ literal occurrences.
 ][
   _Construction._ Let $f_(t,i)$ say that fact $i$ holds after $t$ steps, for $0 <= t <= H$, and let $o_(t,a)$ say that step $t < H$ takes action $a$. Add unit clauses fixing every $f_(0,i)$ to the initial state and one making $f_(H,i)$ true for each goal fact. For each step $t$ add:
   - $(not o_(t,a) or f_(t,i))$ for $i in "pre"(a)$, $(not o_(t,a) or f_(t+1,i))$ for $i in "add"(a)$ and $(not o_(t,a) or not f_(t+1,i))$ for $i in "del"(a)$;
@@ -15842,7 +15842,7 @@ The following reductions to Integer Linear Programming are straightforward formu
     *Multiplicity:* The fixture stores one canonical witness.
   ],
 )[
-  A clue with at most eight unknown neighbors can list the forbidden sets of mines and of safe cells directly, without auxiliary variables. For $n$ unknown cells and $q$ clues, the target has $n$ variables, at most $112q$ clauses and at most $560q$ literal occurrences.
+  A clue with at most eight unknown neighbors can use the binomial encoding of a cardinality constraint (see @sinz2005), listing the forbidden sets of mines and of safe cells directly, without auxiliary variables. For $n$ unknown cells and $q$ clues, the target has $n$ variables, at most $112q$ clauses and at most $560q$ literal occurrences.
 ][
   _Construction._ Let $x_j$ say that unknown cell $j$ has a mine. For a clue $k$, let $y_1, dots, y_d$ be the variables of its unknown neighbors. If $k > d$ add the empty clause. Otherwise add $(or.big_(i in A) not y_i)$ for every set $A$ of $k + 1$ indices and $(or.big_(i in A) y_i)$ for every set $A$ of $d - k + 1$ indices.
 
