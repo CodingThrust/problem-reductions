@@ -13344,10 +13344,12 @@ These constructions use the checked sparse penalty and extraction contracts abov
   _Numbering._ The library numbers the vertices cell by cell in this order. Call a vertex live from its own step until the step of its last neighbor. While cell $(i, j)$ is processed, a live vertex lies in cells $(i, 0), dots, (i, j)$ or $(i-1, j), dots, (i-1, B-1)$: all other earlier cells have had every neighbor processed. These are at most $B + 1$ cells, so at most $8(B + 1)$ vertices are live. Passed to the #link(<thm:MaximumIndependentSet-to-KingsSubgraph>)[King's subgraph mapping], this order gives at most $(32 B + 38)(32 n B + 2)$ grid sites. The registered rule chooses its own order, so this bound is not registered.
 ]
 
-#let ss_kmis = load-example("SubsetSum", "MaximumIndependentSet")
+#let ss_kmis = load-example("SubsetSum", "MaximumIndependentSet", target-variant: (graph: "KingsSubgraph", weight: "One"))
 #let ss_kmis_sol = ss_kmis.solutions.at(0)
 #reduction-rule("SubsetSum", "MaximumIndependentSet",
+  target-variant: (graph: "KingsSubgraph", weight: "One"),
   example: true,
+  example-target-variant: (graph: "KingsSubgraph", weight: "One"),
   example-caption: [Sizes $(#fmt-values(ss_kmis.source.instance.sizes))$ and target $T = #ss_kmis.source.instance.target$],
   extra: [
     #pred-commands(
@@ -13382,6 +13384,48 @@ These constructions use the checked sparse penalty and extraction contracts abov
   _Solution extraction._ Require an independent set of size $K$; select item $i$ iff $r_i$ is unoccupied ($n >= 3$) or occupied ($n <= 2$).
 
   _Size._ For $n >= 3$ the target has exactly $147 n B - 10 B + 4 n + 8 w + L - 1 - h + e$ sites, where $w$ and $h$ count the one bits of the sizes and of $T$ and $L = 40 floor(n / 2) + 38 floor((n - 1) / 2)$: the pieces contribute their non-pin sites plus half their pins ($28$, $19$, $8$, $2$ for the four gadgets, $1$ per wire edge), and deleted terminals remove sites. For $n <= 2$ it has $24 B + 32$ sites. Both are at most $155 n B + 43 n + 24 B + 32$, and a King's subgraph has at most four edges per site.
+]
+
+#let ss_tmis = load-example("SubsetSum", "MaximumIndependentSet", target-variant: (graph: "TriangularSubgraph", weight: "One"))
+#let ss_tmis_sol = ss_tmis.solutions.at(0)
+#reduction-rule("SubsetSum", "MaximumIndependentSet",
+  target-variant: (graph: "TriangularSubgraph", weight: "One"),
+  example: true,
+  example-target-variant: (graph: "TriangularSubgraph", weight: "One"),
+  example-caption: [Sizes $(#fmt-values(ss_tmis.source.instance.sizes))$ and target $T = #ss_tmis.source.instance.target$ on the triangular lattice],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(ss_tmis) + " -o subsetsum.json",
+      "pred path " + problem-spec(ss_tmis.source) + " " + problem-spec(ss_tmis.target) + " --limit 1 -o paths.json",
+      "jq '.paths[0]' paths.json > route.json",
+      "pred reduce subsetsum.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+    )
+    *Example.* With two items the comparator applies. Here $B = 2$, $M = 6$ and $W = 52$, so each cycle has $2 W + M + 4 = 114$ sites and $K = 114$. The target has #ss_tmis.target.instance.graph.positions.len() sites. The witness selects #ss_tmis_sol.target_config.filter(x => x).len() of them and decodes to $(#fmt-values(ss_tmis_sol.source_config))$, selecting the size $2 = T$ #sym.checkmark.
+  ],
+)[
+  The adder layout of the #link(label("thm:SubsetSum-to-MaximumIndependentSet/graph=KingsSubgraph,weight=One"))[King's construction] transfers to the triangular lattice with new gadgets. The unit-weight triangular subgraph has $O(n B)$ sites and a threshold $K$ with $alpha <= K$, and $alpha = K$ exactly when a subset sums to $T$. The copy-line route of @nguyen2023 needs $Theta(n B^2)$ sites and weights $1$ to $3$.
+][
+  _Lattice._ Sites are axial coordinates $(x, y)$ with $y$ downward and neighbors $(x plus.minus 1, y)$, $(x, y plus.minus 1)$ and $plus.minus (x + 1, y - 1)$. They are stored as $("row", "col") = (x + ceil(y \/ 2), y)$, shifted to nonnegative values by an even column shift; both preserve adjacency.
+
+  _Pieces._ Points, bounds, wire edges and terminals are as in the King's construction. The gadgets are:
+  #align(center, grid(columns: 4, column-gutter: 2em, align: top,
+    raw("..C......\n.oooo....\nAoo.oo...\n.o...ooo.\n.oooo..oE\n.oo.ooo..\nBoo...o..\n..o...o..\n.o....ooF\n.D......."),
+    raw("........\n...ooooB\nAoo..oo.\n.....o..\n.....o..\n....oo..\n..ooooo.\n.C....D."),
+    raw(".......C.\n...oooo..\n..o.ooo..\nAooo.oooB\n..ooo.o..\n..oooo...\n.D......."),
+    raw(".AC\no.B\noD."),
+  ))
+  Their maximum independent sets are exactly those with: full adder ($beta = 29$) $E = 1 - F$ and $A + B + (1 - C) = (1 - D) + 2F$; parity gadget ($beta = 16$) $A + B + C + D$ even; crossing ($beta = 19$) $A = B$ and $C = 1 - D$; tap ($beta = 4$, a six-cycle) $A = B$ and $C = D = 1 - A$. Every other pin pattern scores at most $beta - 1$. The King's crossing uses both diagonals of a unit square, which the triangular lattice lacks; exhaustive search finds no crossing in a $7 times 6$ box.
+
+  _Construction ($n >= 3$)._ Cell $(i, j)$ is translated by $(25 j - 19 i, 38 i)$. It contains a full adder at $(0, 0)$, a parity gadget at $(-10, -16)$, crossings at $(7, -17)$ and $(1, -9)$, a crossing at $(-6, 11)$ unless $i = n - 1$, a crossing at $(-16, -9)$ unless $j = 0$, and a tap at $(-5, -6)$ if $a_(i,j) = 1$. Wire paths connect: $D$ of cell $(i - 1, j)$ to $C$ (11 edges, 3 vertical crossings); $F$ of cell $(i, j - 1)$ to $B$ (18 edges); $E$ of cell $(i, j - 1)$ to the parity input $C$ (8 edges, one vertical crossing, so $C$ carries $F$); tap $D$ to the adder input $A$ (10 edges); tap $C$ to the parity input $D$ (5 edges); the parity output $B$ of cell $(i, j - 1)$ to the parity input $A$ (11 edges, one horizontal crossing). The selection strand enters the first tap from $r_i = (-8, -6)$ of cell $(i, 0)$ by 5 edges, links consecutive taps by 10 edges and two horizontal crossings (a 10-edge path replaces a missing tap), and closes through a return strand. The parity path turns between rows alternately at the right and the left end. Terminals $0$ fix the top pin $(14, -17)$ of row $0$, the carry input $B$ and parity input $C$ of column $0$, the carry output $F$ of column $B - 1$, the adder input $A$ and parity input $D$ of cells with $a_(i,j) = 0$, and the start of the parity path; terminals $1$ fix the carry output $E$ of column $B - 1$. Terminals fix $D$ of row $n - 1$ to $1 - T_j$ and the end $p$ of the parity path to $e = d mod 2$, and $K = (d + e) \/ 2$.
+
+  _Construction ($n <= 2$)._ For $n = 0$ the target is empty and $K = [T > 0]$. Otherwise append $a_1 = 0$ if $n = 1$ and let $M = 2(B + 1)$ and $W = 8 M + 4$. The upper cycle has a facing run on $y = 0$ from $x = 0$ to $W$, a return run on $y = -2$ from $x = 1$ to $W + 1$, and the sites $(W + 1, -1)$, $(0, -1)$. In slot $s < M$ the facing run replaces $(e_s + 1, 0)$ by $(e_s, 1), (e_s + 1, 1)$ with $e_s = 8 s + 2 + u_s$. The lower cycle is built the same way with $e_s = 8 s + 1 + v_s$ and mapped by $(x, y) arrow.bar (x + y, 3 - y)$. Let the disagreeing pairs of bit $floor(s \/ 2)$ be the $(x', y')$ with bit $floor(s \/ 2)$ of $x' a_0$ and of $(T - y' a_1) mod 2^(B+1)$ different. Then $(u_s, v_s) = (4, 1)$ if there are none, $(4, 4)$ if all four disagree, and otherwise, for the pair $(x', y')$ of index $s mod 2$ in lexicographic order, $u_s = 4 + (y' xor 1 xor (s mod 2))$ and $v_s = u_s - 2$ if $x' = y'$, else $u_s + 1$. Then $K$ is half the number of sites, and $r_0 = (1, 0)$, $r_1 = (1, 3)$.
+
+  _Correctness._ For $n >= 3$ the argument of the King's construction applies: every site receives two points, every lattice edge lies in a piece, the cells touch only neighboring cells and the tap region stays inside its cell, so $alpha <= K$ and $|S| = K$ forces every piece to its bound. The wires then give the adder relation with $x_i = [r_i in S]$, since $r_i$ reaches the tap by an odd path and the tap output reaches the adder by an even one. For $n <= 2$ each cycle is chordless and even, so $alpha <= K$ with equality only for alternating cycles. With two disagreeing pairs a slot adds a single edge between the bumps, which joins exactly its listed pair, since at a bump abscissa $z$ the occupied upper and lower sites have index parities $z + 1 + s$ and $z + s$; with four, each slot excludes three pairs and the surviving pair differs between the two slots of a bit. Hence the phases extend to $K$ sites iff $a_0 x_0 equiv T - a_1 x_1$ modulo $2^(B+1)$.
+
+  _Solution extraction._ Require an independent set of size $K$; select item $i$ iff $r_i$ is occupied.
+
+  _Size._ For $n >= 3$ the target has exactly $222 n B - 22 B + 41 n + 20 w + r - 51 - h + e$ sites with $r = n (B mod 2)$ and $e = (r + w + h) mod 2$, about $1.5$ times the King's layout per cell, mostly from the crossing; for $n <= 2$ it has $68 B + 92$. Both are at most $242 n B + 42 n + 68 B + 92$, and a triangular subgraph has at most three edges per site.
 ]
 
 #let sq_mis = load-example("SquareTiling", "DecisionMaximumIndependentSet")

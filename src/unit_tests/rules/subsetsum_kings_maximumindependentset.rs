@@ -1,8 +1,10 @@
 use super::*;
 use crate::rules::AggregateReductionResult;
+use crate::rules::adder_layout::maximizing_patterns;
 use crate::solvers::ILPSolver;
 use crate::traits::Problem;
 use crate::types::{Max, Or};
+use std::collections::BTreeSet;
 
 fn reduce(source: &SubsetSum) -> ReductionSubsetSumToKingsMIS {
     ReduceTo::<Target>::reduce_to(source).unwrap()
@@ -86,68 +88,6 @@ fn test_subsetsum_to_kings_maximumindependentset_no_items() {
     }
 }
 
-/// Maximum independent set of the sites in `mask`, by branching on the lowest site.
-fn max_independent(mask: u64, neighbors: &[u64]) -> u32 {
-    if mask == 0 {
-        return 0;
-    }
-    let v = mask.trailing_zeros() as usize;
-    let rest = mask & !(1 << v);
-    max_independent(rest, neighbors).max(1 + max_independent(rest & !neighbors[v], neighbors))
-}
-
-/// The pin patterns (bit k for the k-th letter in alphabetical order) of maximum
-/// score, and that score.
-fn maximizing_patterns(gadget: &Gadget) -> (Vec<u32>, u32) {
-    let mut sites: Vec<(Site, Option<char>)> = Vec::new();
-    for (y, row) in (0..).zip(gadget.art.lines()) {
-        for (x, cell) in (0..).zip(row.chars()) {
-            match cell {
-                '.' => {}
-                'o' => sites.push(((x, y), None)),
-                letter => sites.push(((x, y), Some(letter))),
-            }
-        }
-    }
-    sites.sort_by_key(|&(_, letter)| letter.is_some());
-    let private = sites.iter().filter(|(_, letter)| letter.is_none()).count();
-    let mut pins: Vec<(usize, char)> = (private..sites.len())
-        .map(|k| (k, sites[k].1.unwrap()))
-        .collect();
-    pins.sort_by_key(|&(_, letter)| letter);
-    let neighbors: Vec<u64> = sites
-        .iter()
-        .map(|&(p, _)| {
-            (0..sites.len())
-                .filter(|&k| adjacent(p, sites[k].0))
-                .fold(0, |mask, k| mask | 1 << k)
-        })
-        .collect();
-    let mut best = (Vec::new(), 0);
-    for pattern in 0..1u32 << pins.len() {
-        let occupied = pins
-            .iter()
-            .enumerate()
-            .filter(|&(bit, _)| pattern >> bit & 1 == 1)
-            .fold(0u64, |mask, (_, &(k, _))| mask | 1 << k);
-        if (0..sites.len()).any(|k| occupied >> k & 1 == 1 && neighbors[k] & occupied != 0) {
-            continue;
-        }
-        let blocked = (0..sites.len())
-            .filter(|&k| occupied >> k & 1 == 1)
-            .fold(0, |mask, k| mask | neighbors[k]);
-        let free = ((1u64 << private) - 1) & !blocked;
-        let score = 2 * max_independent(free, &neighbors) + pattern.count_ones();
-        if score > best.1 {
-            best = (Vec::new(), score);
-        }
-        if score == best.1 {
-            best.0.push(pattern);
-        }
-    }
-    best
-}
-
 #[test]
 fn test_subsetsum_to_kings_maximumindependentset_gadgets() {
     type Relation = fn(u32) -> bool;
@@ -163,7 +103,7 @@ fn test_subsetsum_to_kings_maximumindependentset_gadgets() {
         (&TAP, |p| p == 0b0011 || p == 0b1100),
     ];
     for (gadget, relation) in relations {
-        let (patterns, score) = maximizing_patterns(gadget);
+        let (patterns, score) = maximizing_patterns(Lattice::Kings, gadget);
         let pins = gadget.art.chars().filter(char::is_ascii_uppercase).count();
         let expected: Vec<u32> = (0..1u32 << pins).filter(|&p| relation(p)).collect();
         assert_eq!(patterns, expected, "{}", gadget.art);
@@ -260,7 +200,7 @@ fn test_subsetsum_to_kings_maximumindependentset_extraction() {
         .graph()
         .positions()
         .iter()
-        .position(|&q| adjacent(first, q))
+        .position(|&q| Lattice::Kings.adjacent(first, q))
         .unwrap();
     adjacent_pair[neighbor] = true;
     assert!(reduction.extract_solution(&adjacent_pair).is_err());

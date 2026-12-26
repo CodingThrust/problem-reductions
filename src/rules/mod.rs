@@ -3,6 +3,7 @@
 pub(crate) mod decisionilp_sat;
 pub(crate) mod decisionqubo_decisionilp;
 
+pub(crate) mod adder_layout;
 pub mod analysis;
 pub mod registry;
 mod weight_casts;
@@ -184,6 +185,7 @@ pub(crate) mod subsetsum_integerexpressionmembership;
 pub(crate) mod subsetsum_kings_maximumindependentset;
 pub(crate) mod subsetsum_maximumindependentset;
 pub(crate) mod subsetsum_partition;
+pub(crate) mod subsetsum_triangular_maximumindependentset;
 #[cfg(test)]
 pub(crate) mod test_helpers;
 
@@ -528,6 +530,7 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     specs.extend(subsetsum_closestvectorproblem::canonical_rule_example_specs());
     specs.extend(subsetsum_integerexpressionmembership::canonical_rule_example_specs());
     specs.extend(subsetsum_kings_maximumindependentset::canonical_rule_example_specs());
+    specs.extend(subsetsum_triangular_maximumindependentset::canonical_rule_example_specs());
     specs.extend(subsetsum_maximumindependentset::canonical_rule_example_specs());
     specs.extend(subsetsum_partition::canonical_rule_example_specs());
     specs.extend(travelingsalesman_qubo::canonical_rule_example_specs());

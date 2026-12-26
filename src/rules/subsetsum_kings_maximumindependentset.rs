@@ -22,21 +22,12 @@ use crate::models::graph::MaximumIndependentSet;
 use crate::models::misc::SubsetSum;
 use crate::reduction;
 use crate::rules::ReductionError;
+use crate::rules::adder_layout::{Gadget, Lattice, Layout, Site, readout_indices};
 use crate::rules::traits::{ReduceTo, ReductionResult};
 use crate::topology::KingsSubgraph;
 use crate::types::One;
 use num_bigint::BigUint;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
-
-type Site = (i64, i64);
 type Target = MaximumIndependentSet<KingsSubgraph, One>;
-
-/// A gadget as rows of characters: `o` is a site with two points, a letter a pin
-/// with one point, `.` no site. `bound` is the largest score of an independent set.
-struct Gadget {
-    art: &'static str,
-    bound: usize,
-}
 
 /// Full adder: `E = F` and `A + B + (1 - C) = (1 - D) + 2E`.
 const FULL_ADDER: Gadget = Gadget {
@@ -59,101 +50,10 @@ const TAP: Gadget = Gadget {
     bound: 2,
 };
 
-fn adjacent(p: Site, q: Site) -> bool {
-    p != q && (p.0 - q.0).abs() <= 1 && (p.1 - q.1).abs() <= 1
-}
-
-/// Pieces placed on the grid, with the points each site receives.
-#[derive(Default)]
-pub(crate) struct Layout {
-    points: BTreeMap<Site, u8>,
-    /// King's edges inside some piece.
-    links: HashSet<(Site, Site)>,
-    deleted: BTreeSet<Site>,
-    /// Sum of the bounds of all pieces.
-    bound: usize,
-}
-
-impl Layout {
-    fn link(&mut self, p: Site, q: Site) {
-        self.links.insert((p.min(q), p.max(q)));
-    }
-
-    fn piece(&mut self, gadget: &Gadget, x: i64, y: i64) {
-        let mut sites = Vec::new();
-        for (dy, row) in (0..).zip(gadget.art.lines()) {
-            for (dx, cell) in (0..).zip(row.chars()) {
-                let points = match cell {
-                    '.' => continue,
-                    'o' => 2,
-                    _ => 1,
-                };
-                let site = (x + dx, y + dy);
-                *self.points.entry(site).or_default() += points;
-                sites.push(site);
-            }
-        }
-        for (k, &p) in sites.iter().enumerate() {
-            for &q in &sites[..k] {
-                if adjacent(p, q) {
-                    self.link(p, q);
-                }
-            }
-        }
-        self.bound += gadget.bound;
-    }
-
-    /// A path of wire edges through straight or diagonal segments between corners.
-    fn path(&mut self, corners: &[Site]) {
-        for pair in corners.windows(2) {
-            let (mut p, end) = (pair[0], pair[1]);
-            let step = ((end.0 - p.0).signum(), (end.1 - p.1).signum());
-            while p != end {
-                let q = (p.0 + step.0, p.1 + step.1);
-                *self.points.entry(p).or_default() += 1;
-                *self.points.entry(q).or_default() += 1;
-                self.link(p, q);
-                self.bound += 1;
-                p = q;
-            }
-        }
-    }
-
-    /// A terminal fixing the occupation of a pin; a zero terminal deletes the site.
-    fn force(&mut self, site: Site, occupied: bool) {
-        *self.points.entry(site).or_default() += 1;
-        if occupied {
-            self.bound += 1;
-        } else {
-            self.deleted.insert(site);
-        }
-    }
-
-    /// Whether every site has two points and every King's edge lies in a piece.
-    pub(crate) fn is_double_cover(&self) -> bool {
-        self.points.values().all(|&points| points == 2)
-            && self.points.keys().all(|&(x, y)| {
-                [(1, -1), (1, 0), (1, 1), (0, 1)].iter().all(|&(dx, dy)| {
-                    let q = (x + dx, y + dy);
-                    !self.points.contains_key(&q)
-                        || self.links.contains(&((x, y).min(q), (x, y).max(q)))
-                })
-            })
-    }
-
-    fn sites(&self) -> Vec<Site> {
-        self.points
-            .keys()
-            .filter(|site| !self.deleted.contains(site))
-            .copied()
-            .collect()
-    }
-}
-
 /// The adder array for `n >= 3` items of `bits` bits, with the site `r_i` of every
 /// item; item `i` is selected when `r_i` is unoccupied.
 pub(crate) fn adder_layout(sizes: &[BigUint], target: &BigUint, bits: i64) -> (Layout, Vec<Site>) {
-    let mut m = Layout::default();
+    let mut m = Layout::new(Lattice::Kings);
     let n = sizes.len();
     let mut last = 0;
     let right = 20 * (bits - 1);
@@ -386,24 +286,15 @@ impl ReduceTo<MaximumIndependentSet<KingsSubgraph, One>> for SubsetSum {
             }
         };
         // Every readout site is an undeleted wire or cycle site of the target.
-        let index: BTreeMap<Site, usize> = sites
-            .iter()
-            .enumerate()
-            .map(|(k, &site)| (site, k))
+        let readout = readout_indices(&sites, &readout)
+            .ok_or_else(|| {
+                ReductionError::invalid_target::<Self, Target>(
+                    "a readout site is missing from the layout",
+                )
+            })?
+            .into_iter()
+            .map(|vertex| (vertex, sizes.len() <= 2))
             .collect();
-        let readout = readout
-            .iter()
-            .map(|site| {
-                index
-                    .get(site)
-                    .map(|&vertex| (vertex, sizes.len() <= 2))
-                    .ok_or_else(|| {
-                        ReductionError::invalid_target::<Self, Target>(
-                            "a readout site is missing from the layout",
-                        )
-                    })
-            })
-            .collect::<Result<_, _>>()?;
         Ok(ReductionSubsetSumToKingsMIS {
             target: MaximumIndependentSet::new(
                 KingsSubgraph::new(sites.clone()),
