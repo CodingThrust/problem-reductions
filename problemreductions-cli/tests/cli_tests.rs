@@ -268,7 +268,7 @@ fn test_list_json_respects_category_filter() {
     assert!(output.status.success());
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let variants = json["variants"].as_array().unwrap();
-    assert_eq!(json["num_types"], 10);
+    assert_eq!(json["num_types"], 13);
     assert!(
         variants
             .iter()
@@ -9545,6 +9545,45 @@ fn test_create_minimum_multiway_cut_rejects_single_terminal() {
 }
 
 #[test]
+fn test_create_cardinality_accepts_blank_lists() {
+    // A blank row is an empty list, and a blank flat list is empty.
+    let output = pred()
+        .args([
+            "create",
+            "BooleanCardinalityConstraints",
+            "--num-vars",
+            "2",
+            "--literals",
+            ";1,-2",
+            "--lower-bounds",
+            "0,1",
+            "--upper-bounds",
+            "0,1",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["data"]["literals"], serde_json::json!([[], [1, -2]]));
+    let output = pred()
+        .args([
+            "create",
+            "MaximumIndependentSet",
+            "--graph",
+            "0-1",
+            "--weights",
+            " ",
+        ])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+}
+
+#[test]
 fn test_create_and_solve_sequencing_within_intervals_empty_window() {
     let output = pred()
         .args([
@@ -10721,4 +10760,72 @@ fn mixed_chinese_postman_create_rejects_invalid_endpoints_and_weights() {
         assert!(stderr.contains(expected), "{stderr}");
         assert!(!stderr.contains("panicked"), "{stderr}");
     }
+}
+
+#[test]
+fn test_create_accepts_blank_lists() {
+    let created = |args: &[&str]| -> serde_json::Value {
+        let output = pred().arg("create").args(args).output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice(&output.stdout).unwrap()
+    };
+    // The paper example: two actions without delete effects.
+    let planning = created(&[
+        "BoundedPlanning",
+        "--num-facts",
+        "4",
+        "--initial-state",
+        "0",
+        "--goal",
+        "3",
+        "--preconditions",
+        "0;1;1;0,2",
+        "--add-effects",
+        "1;0;2;3",
+        "--delete-effects",
+        "0;1;;",
+        "--horizon",
+        "4",
+    ]);
+    assert_eq!(
+        planning["data"]["delete_effects"],
+        serde_json::json!([[0], [1], [], []])
+    );
+    let empty_goal = created(&[
+        "BoundedPlanning",
+        "--num-facts",
+        "1",
+        "--initial-state",
+        "",
+        "--goal",
+        " ",
+        "--preconditions",
+        "",
+        "--add-effects",
+        "0",
+        "--delete-effects",
+        "",
+        "--horizon",
+        "1",
+    ]);
+    assert_eq!(empty_goal["data"]["initial_state"], serde_json::json!([]));
+    assert_eq!(empty_goal["data"]["preconditions"], serde_json::json!([[]]));
+    let circuits = created(&[
+        "CircuitInequivalence",
+        "--num-inputs",
+        "1",
+        "--left-gates",
+        "",
+        "--left-output",
+        "1",
+        "--right-gates",
+        "1,-1",
+        "--right-output",
+        "2",
+    ]);
+    assert_eq!(circuits["data"]["left_gates"], serde_json::json!([]));
 }

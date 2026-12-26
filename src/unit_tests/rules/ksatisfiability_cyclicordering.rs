@@ -158,6 +158,54 @@ fn test_ksatisfiability_to_cyclicordering_clause_gadget_truth_patterns() {
     }
 }
 
+/// Whether elements `next..size` can be inserted into the cyclic order so that
+/// every triple holds.
+fn extends_to_cyclic_order(
+    order: &mut Vec<usize>,
+    next: usize,
+    size: usize,
+    triples: &[(usize, usize, usize)],
+) -> bool {
+    if next == size {
+        return true;
+    }
+    (1..=order.len()).any(|slot| {
+        order.insert(slot, next);
+        let position = |element| order.iter().position(|&x| x == element).unwrap();
+        let holds = triples
+            .iter()
+            .filter(|&&(a, b, c)| a.max(b).max(c) == next)
+            .all(|&(a, b, c)| is_cyclic_order(position(a), position(b), position(c)));
+        let extends = holds && extends_to_cyclic_order(order, next + 1, size, triples);
+        order.remove(slot);
+        extends
+    })
+}
+
+#[test]
+fn test_ksatisfiability_to_cyclicordering_clause_gadget_needs_a_true_literal() {
+    let source = KSatisfiability::<K3>::new(3, vec![CNFClause::new(vec![1, 2, 3])]);
+    let reduction = ReduceTo::<CyclicOrdering>::reduce_to(&source).unwrap();
+    let target = reduction.target_problem();
+    for mask in 0..8 {
+        // Fix the orientation that encodes each variable's truth value.
+        let mut triples = target.triples().to_vec();
+        triples.extend((0..3).map(|variable| {
+            let (a, b, c) = variable_triple(variable);
+            if mask & (1 << variable) != 0 {
+                (a, c, b)
+            } else {
+                (a, b, c)
+            }
+        }));
+        assert_eq!(
+            extends_to_cyclic_order(&mut vec![0], 1, target.num_elements(), &triples),
+            mask != 0,
+            "truth pattern {mask:03b}"
+        );
+    }
+}
+
 #[test]
 fn test_ksatisfiability_to_cyclicordering_unsatisfiable_repeated_literal_pair() {
     let source = KSatisfiability::<K3>::new(

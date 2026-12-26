@@ -15,6 +15,7 @@ fn test_satisfiability_to_non_tautology_structure() {
 
     assert_eq!(target.num_vars(), 3);
     assert_eq!(target.num_disjuncts(), 2);
+    assert_eq!(target.num_literals(), source.num_literals());
     assert_eq!(target.disjuncts(), &[vec![-1, 2], vec![1, -3]]);
 }
 
