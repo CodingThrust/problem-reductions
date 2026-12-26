@@ -270,6 +270,78 @@ where
     assert_eq!(source.evaluate(&extracted).unwrap(), bf_value);
 }
 
+/// Exhaustive feasibility check for a rule between `Or`-valued problems.
+///
+/// Asserts that the source is feasible exactly when the target is, and that
+/// every satisfying target witness extracts to a satisfying source witness.
+/// Returns whether the source is feasible.
+pub(crate) fn assert_feasibility_equivalence<R>(source: &R::Source, reduction: &R) -> bool
+where
+    R: ReductionResult,
+    R::Source: Problem<Value = crate::types::Or> + std::fmt::Debug + 'static,
+    R::Target: Problem<Value = crate::types::Or> + 'static,
+    <R::Source as Problem>::Solution: std::fmt::Debug + 'static,
+    <R::Target as Problem>::Solution: std::fmt::Debug + 'static,
+{
+    let solver = BruteForce::new();
+    let feasible = solver.solve(source).unwrap().is_some();
+    let witnesses = solver
+        .find_all_witnesses(reduction.target_problem())
+        .unwrap();
+    assert_eq!(
+        feasible,
+        !witnesses.is_empty(),
+        "feasibility differs for {source:?}"
+    );
+    for witness in &witnesses {
+        let extracted = reduction.extract_solution(witness).unwrap();
+        assert!(
+            source.evaluate(&extracted).unwrap().0,
+            "{witness:?} extracts to non-witness {extracted:?} for {source:?}"
+        );
+    }
+    feasible
+}
+
+/// Every labelled simple graph on `n` vertices (2^(n(n-1)/2) graphs).
+pub(crate) fn all_simple_graphs(n: usize) -> impl Iterator<Item = crate::topology::SimpleGraph> {
+    let pairs: Vec<(usize, usize)> = (0..n)
+        .flat_map(|u| (u + 1..n).map(move |v| (u, v)))
+        .collect();
+    (0..1usize << pairs.len()).map(move |mask| {
+        let edges = pairs
+            .iter()
+            .enumerate()
+            .filter(|&(bit, _)| mask >> bit & 1 == 1)
+            .map(|(_, &edge)| edge)
+            .collect();
+        crate::topology::SimpleGraph::new(n, edges)
+    })
+}
+
+/// A maximum independent set of `graph`, solved as a binary ILP.
+///
+/// For conflict graphs too large for brute force.
+pub(crate) fn maximum_independent_set_by_ilp(graph: &crate::topology::SimpleGraph) -> Vec<bool> {
+    use crate::models::algebraic::{ILP, LinearConstraint, ObjectiveSense};
+    use crate::topology::Graph;
+
+    let n = graph.num_vertices();
+    let constraints = graph
+        .edges()
+        .into_iter()
+        .map(|(u, v)| LinearConstraint::le(vec![(u, 1), (v, 1)], 1))
+        .collect();
+    let objective = (0..n).map(|v| (v, 1)).collect();
+    let ilp = ILP::<bool>::new(n, constraints, objective, ObjectiveSense::Maximize).unwrap();
+    crate::solvers::ILPSolver::new()
+        .solve(&ilp)
+        .unwrap()
+        .into_iter()
+        .map(|x| x == 1)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

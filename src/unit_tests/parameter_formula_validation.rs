@@ -577,3 +577,69 @@ fn ilp_nonzero_bounds_hold_on_dense_sources() {
         vec![1_i64; 10],
     ));
 }
+
+#[test]
+fn mis_conflict_graph_formulas_hold_on_dense_and_degenerate_sources() {
+    use crate::models::Decision;
+    use crate::models::formula::{CNFClause, OneInThreeSatisfiability};
+    use crate::models::graph::{
+        KClique, KColoring, MaximumIndependentSet, MonochromaticTriangle, PartitionIntoCliques,
+        PartitionIntoPathsOfLength2, PartitionIntoTriangles, SubgraphIsomorphism,
+    };
+    use crate::models::misc::NumericalMatchingWithTargetSums;
+    use crate::rules::ReduceTo;
+    use crate::rules::test_helpers::assert_parameter_predictions;
+    use crate::topology::SimpleGraph;
+    use crate::types::One;
+    use crate::variant::KN;
+
+    type Mis = Decision<MaximumIndependentSet<SimpleGraph, One>>;
+    fn check<S: ReduceTo<T>, T: crate::traits::Problem>(source: S) {
+        assert_parameter_predictions(&source, &<S as ReduceTo<T>>::reduce_to(&source).unwrap());
+    }
+    let complete = |n: usize| {
+        SimpleGraph::new(
+            n,
+            (0..n)
+                .flat_map(|u| (u + 1..n).map(move |v| (u, v)))
+                .collect(),
+        )
+    };
+    let star = |n: usize| SimpleGraph::new(n, (1..n).map(|v| (0, v)).collect());
+
+    for n in [1, 6] {
+        check::<_, Mis>(KClique::new(complete(n), n));
+        check::<_, Mis>(KClique::new(SimpleGraph::empty(n), 1));
+        check::<_, KColoring<KN, SimpleGraph>>(PartitionIntoCliques::new(complete(n), n));
+        check::<_, KColoring<KN, SimpleGraph>>(PartitionIntoCliques::new(star(n), 1));
+    }
+    for (host, pattern) in [
+        (complete(5), complete(4)),
+        (SimpleGraph::empty(5), complete(4)),
+        (star(4), complete(6)),
+        (SimpleGraph::empty(0), SimpleGraph::empty(0)),
+    ] {
+        check::<_, Mis>(SubgraphIsomorphism::new(host, pattern));
+    }
+    for n in [0, 3, 9] {
+        check::<_, Mis>(PartitionIntoTriangles::new(complete(n)));
+        check::<_, Mis>(PartitionIntoPathsOfLength2::new(complete(n)));
+        check::<_, Mis>(PartitionIntoPathsOfLength2::new(star(n)));
+    }
+    for n in [0, 4, 7] {
+        check::<_, Mis>(MonochromaticTriangle::new(complete(n)));
+    }
+    let clauses: Vec<CNFClause> = (0..4)
+        .flat_map(|_| [vec![1, 2, 3], vec![-1, -2, -3], vec![1, -1, 2]])
+        .map(CNFClause::new)
+        .collect();
+    check::<_, Mis>(OneInThreeSatisfiability::new(3, clauses));
+    check::<_, Mis>(OneInThreeSatisfiability::new(1, vec![]));
+    for m in [1, 5] {
+        check::<_, Mis>(NumericalMatchingWithTargetSums::new(
+            vec![0; m],
+            vec![0; m],
+            vec![0; m],
+        ));
+    }
+}

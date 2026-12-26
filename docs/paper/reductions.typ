@@ -13194,6 +13194,216 @@ These constructions use the checked sparse penalty and extraction contracts abov
   _Representation and size._ The implementation checks that $m$ fits the exact target score type. Every feasible independent set has size at most $m$, so all partial sums of its unit weights also fit. Repeated literals remain distinct vertices. Complementary occurrences within a clause may add a duplicate edge; this does not affect feasibility. With $L = sum_j k_j$, the stored edge count is at most $2 binom(L, 2) <= L^2$, and the vertex count is exactly $L$.
 ]
 
+*Conflict-graph reductions to Decision MIS.* The next seven rules share one pattern. Each lists the candidate _pieces_ of a source solution, creates one unit-weight target vertex per piece, joins two vertices whenever their pieces cannot appear together, and sets the decision bound to the number of pieces every source solution needs. A conflict-free selection of that many pieces is exactly a source solution.
+
+#let kc_mis = load-example("KClique", "DecisionMaximumIndependentSet")
+#let kc_mis_sol = kc_mis.solutions.at(0)
+#reduction-rule("KClique", "DecisionMaximumIndependentSet",
+  example: true,
+  example-caption: [$n = #graph-num-vertices(kc_mis.source.instance)$ vertices, $k = #kc_mis.source.instance.k$],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(kc_mis) + " -o kclique.json",
+      "pred reduce kclique.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate kclique.json --config " + cli-config(kc_mis_sol.source_config),
+    )
+    *Step 1 -- Source.* $G$ has $n = #graph-num-vertices(kc_mis.source.instance)$ vertices and $|E| = #graph-num-edges(kc_mis.source.instance)$ edges; the clique threshold is $k = #kc_mis.source.instance.k$.
+
+    *Step 2 -- Target.* The complement $overline(G)$ has $#graph-num-vertices(kc_mis.target.instance)$ vertices and $binom(n, 2) - |E| = #graph-num-edges(kc_mis.target.instance)$ edges; the bound is $#kc_mis.target.instance.bound$.
+
+    *Step 3 -- Witness.* The selection $(#fmt-values(kc_mis_sol.target_config))$ is independent in $overline(G)$ and is the clique $(#fmt-values(kc_mis_sol.source_config))$ of $G$ #sym.checkmark
+  ],
+)[
+  @karp1972 A vertex set is a clique of $G$ exactly when it is independent in the complement graph $overline(G)$. The target is $overline(G)$ with unit weights and bound $k$; it has $n$ vertices and $binom(n, 2) - |E|$ edges.
+][
+  _Construction._ Given $(G = (V, E), k)$, let $overline(G) = (V, overline(E))$ with $overline(E) = {{u, v} : u != v, {u, v} in.not E}$. Output the decision MIS instance $(overline(G), bold(1), k)$.
+
+  _Correctness._ ($arrow.r.double$) A clique $K$ of $G$ with $|K| >= k$ has no pair in $overline(E)$, so $K$ is an independent set of $overline(G)$ of size at least $k$. ($arrow.l.double$) An independent set $S$ of $overline(G)$ with $|S| >= k$ contains no pair of $overline(E)$, so every two vertices of $S$ are adjacent in $G$ and $S$ is a clique of size at least $k$.
+
+  _Solution extraction._ Validate the target selection, reject it unless it is independent with at least $k$ vertices, and return it unchanged as the clique indicator.
+]
+
+#let si_mis = load-example("SubgraphIsomorphism", "DecisionMaximumIndependentSet")
+#let si_mis_sol = si_mis.solutions.at(0)
+#reduction-rule("SubgraphIsomorphism", "DecisionMaximumIndependentSet",
+  example: true,
+  example-caption: [Path $P_3$ into the 4-cycle],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(si_mis) + " -o subiso.json",
+      "pred reduce subiso.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate subiso.json --config " + cli-config(si_mis_sol.source_config),
+    )
+    *Step 1 -- Source.* Host $G$ with $n_G = #si_mis.source.instance.host_graph.num_vertices$ vertices and $m_G = #si_mis.source.instance.host_graph.edges.len()$ edges; pattern $H$ with $n_H = #si_mis.source.instance.pattern_graph.num_vertices$ vertices and $m_H = #si_mis.source.instance.pattern_graph.edges.len()$ edges.
+
+    *Step 2 -- Target.* $n_H n_G = #graph-num-vertices(si_mis.target.instance)$ pair vertices and $n_H binom(n_G, 2) + n_G binom(n_H, 2) + m_H (n_G (n_G - 1) - 2 m_G) = #graph-num-edges(si_mis.target.instance)$ conflict edges; the bound is $n_H = #si_mis.target.instance.bound$.
+
+    *Step 3 -- Witness.* The mapping $f = (#fmt-values(si_mis_sol.source_config))$ selects the pairs $(u, f(u))$, i.e. target vertices #si_mis_sol.target_config.enumerate().filter(((i, x)) => x).map(((i, x)) => str(i)).join(", ") #sym.checkmark
+  ],
+)[
+  One vertex per pair (pattern vertex, host vertex); two pairs conflict when they reuse a pattern or host vertex or send a pattern edge onto a host non-edge. This is the compatibility-graph view of subgraph isomorphism#footnote[Reduction not independently verified from literature; correctness is checked exhaustively by the implementation tests.]. The target has $n_H n_G$ vertices and exactly $n_H binom(n_G, 2) + n_G binom(n_H, 2) + m_H (n_G (n_G - 1) - 2 m_G)$ edges.
+][
+  _Construction._ Given host $G = (V_G, E_G)$ and pattern $H = (V_H, E_H)$ (the model asks for an injective $f : V_H -> V_G$ with ${f(u), f(v)} in E_G$ for every ${u, v} in E_H$; non-edges of $H$ are unconstrained), create a vertex $p_(u, a)$ for every $u in V_H$ and $a in V_G$. Join $p_(u, a)$ and $p_(v, b)$ when (1) $u = v$ and $a != b$, (2) $u != v$ and $a = b$, or (3) ${u, v} in E_H$, $a != b$ and ${a, b} in.not E_G$. Set the bound to $n_H = |V_H|$.
+
+  _Correctness._ ($arrow.r.double$) An embedding $f$ yields $S = {p_(u, f(u)) : u in V_H}$ of size $n_H$. No two members share a pattern vertex; injectivity rules out type (2) edges; and every pattern edge maps to a host edge, which rules out type (3). ($arrow.l.double$) An independent set $S$ with $|S| >= n_H$ contains at most one pair per pattern vertex (type (1) cliques), hence exactly one, defining $f$. Type (2) edges make $f$ injective, and type (3) edges force ${f(u), f(v)} in E_G$ for every ${u, v} in E_H$.
+
+  _Solution extraction._ Validate the target and reject a selection that is dependent or smaller than $n_H$. Pairs are numbered $u dot n_G + a$, so the selected vertices list $f(0), f(1), dots$ in order; return $a = $ index $mod n_G$ for each.
+
+  _Size._ The three edge families are disjoint and each edge arises once: family (1) gives $n_H binom(n_G, 2)$, family (2) gives $n_G binom(n_H, 2)$, and each pattern edge meets $n_G (n_G - 1) - 2 m_G$ ordered host non-edges. When $n_H > n_G$ the target has no independent set of size $n_H$, matching the infeasible source.
+]
+
+#let pit_mis = load-example("PartitionIntoTriangles", "DecisionMaximumIndependentSet")
+#let pit_mis_sol = pit_mis.solutions.at(0)
+#reduction-rule("PartitionIntoTriangles", "DecisionMaximumIndependentSet",
+  example: true,
+  example-caption: [Three triangles on 6 vertices],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(pit_mis) + " -o pit.json",
+      "pred reduce pit.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate pit.json --config " + cli-config(pit_mis_sol.source_config),
+    )
+    *Step 1 -- Source.* $G$ has $n = #graph-num-vertices(pit_mis.source.instance)$ vertices and $|E| = #graph-num-edges(pit_mis.source.instance)$ edges; its triangles are ${0, 1, 2}$, ${1, 2, 3}$ and ${3, 4, 5}$.
+
+    *Step 2 -- Target.* #graph-num-vertices(pit_mis.target.instance) triangle vertices and #graph-num-edges(pit_mis.target.instance) edges (the middle triangle meets both others); the bound is $n \/ 3 = #pit_mis.target.instance.bound$.
+
+    *Step 3 -- Witness.* The independent set $(#fmt-values(pit_mis_sol.target_config))$ picks the outer triangles, giving the groups $(#fmt-values(pit_mis_sol.source_config))$ #sym.checkmark
+  ],
+)[
+  One vertex per triangle of $G$, adjacent when the triangles share a vertex; the bound is $q = n \/ 3$#footnote[Reduction not independently verified from literature; correctness is checked exhaustively by the implementation tests.]. The target has at most $binom(n, 3) <= n^3 \/ 6$ vertices and at most $n^5 \/ 8$ edges.
+][
+  _Construction._ Given $G = (V, E)$ with $|V| = 3q$, list every triangle $T = {u, v, w}$ of $G$ as a target vertex and join two triangles when they intersect. Set the bound to $q$.
+
+  _Correctness._ ($arrow.r.double$) A partition of $V$ into triangles $T_1, dots, T_q$ consists of $q$ pairwise disjoint triangles, an independent set of size $q$. ($arrow.l.double$) An independent set of size at least $q$ consists of pairwise disjoint triangles. They cover at least $3q = |V|$ vertices, so exactly $q$ of them partition $V$.
+
+  _Solution extraction._ Validate the target and reject a selection that is dependent or smaller than $q$. Assign group $i$ to the vertices of the $i$-th selected triangle.
+
+  _Size._ There are at most $binom(n, 3) <= n^3 \/ 6$ triangles. Two intersecting triangles share some vertex $v$, which lies in at most $binom(n - 1, 2) <= n^2 \/ 2$ triangles, so the edge count is at most $n (n^2 \/ 2)^2 \/ 2 = n^5 \/ 8$.
+]
+
+#let ppl2_mis = load-example("PartitionIntoPathsOfLength2", "DecisionMaximumIndependentSet")
+#let ppl2_mis_sol = ppl2_mis.solutions.at(0)
+#reduction-rule("PartitionIntoPathsOfLength2", "DecisionMaximumIndependentSet",
+  example: true,
+  example-caption: [The path on 6 vertices],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(ppl2_mis) + " -o ppl2.json",
+      "pred reduce ppl2.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate ppl2.json --config " + cli-config(ppl2_mis_sol.source_config),
+    )
+    *Step 1 -- Source.* The path $0 - 1 - dots - 5$ with $n = #graph-num-vertices(ppl2_mis.source.instance)$ vertices; its admissible triples are ${0,1,2}$, ${1,2,3}$, ${2,3,4}$, ${3,4,5}$.
+
+    *Step 2 -- Target.* #graph-num-vertices(ppl2_mis.target.instance) triple vertices and #graph-num-edges(ppl2_mis.target.instance) edges; the bound is $n \/ 3 = #ppl2_mis.target.instance.bound$.
+
+    *Step 3 -- Witness.* $(#fmt-values(ppl2_mis_sol.target_config))$ selects ${0,1,2}$ and ${3,4,5}$, giving the groups $(#fmt-values(ppl2_mis_sol.source_config))$ #sym.checkmark
+  ],
+)[
+  One vertex per vertex triple of $G$ inducing at least two edges (a path of length 2 or a triangle), adjacent when the triples intersect; the bound is $q = n \/ 3$#footnote[Reduction not independently verified from literature; correctness is checked exhaustively by the implementation tests.]. The target has at most $|E| n$ vertices and $|E| n^3$ edges.
+][
+  _Construction._ Given $G = (V, E)$ with $|V| = 3q$, list every set ${u, v, w} subset.eq V$ whose induced subgraph has at least two edges as a target vertex, and join two triples when they intersect. Set the bound to $q$. The model only constrains vertex sets, so each admissible set appears once (no middle vertex is recorded).
+
+  _Correctness._ ($arrow.r.double$) A valid partition $V_1, dots, V_q$ consists of $q$ disjoint admissible triples, an independent set of size $q$. ($arrow.l.double$) An independent set of size at least $q$ consists of disjoint admissible triples covering at least $3q = |V|$ vertices, so exactly $q$ of them form a valid partition.
+
+  _Solution extraction._ Validate the target and reject a selection that is dependent or smaller than $q$. Assign group $i$ to the vertices of the $i$-th selected triple.
+
+  _Size._ An admissible triple contains an edge and one further vertex, so there are at most $|E| (n - 2) <= |E| n$ of them. An admissible triple through $v$ contains an edge at $v$, so $v$ lies in $t_v <= deg(v) n$ triples, and the edge count is at most $sum_v t_v^2 \/ 2 <= n^2 \/ 2 dot sum_v deg(v)^2 <= |E| n^3$.
+]
+
+#let oit_mis = load-example("OneInThreeSatisfiability", "DecisionMaximumIndependentSet")
+#let oit_mis_sol = oit_mis.solutions.at(0)
+#reduction-rule("OneInThreeSatisfiability", "DecisionMaximumIndependentSet",
+  example: true,
+  example-caption: [Three clauses over four variables],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(oit_mis) + " -o oit.json",
+      "pred reduce oit.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate oit.json --config " + cli-config(oit_mis_sol.source_config),
+    )
+    *Step 1 -- Source.* $n = #oit_mis.source.instance.num_vars$ variables and $m = #sat-num-clauses(oit_mis.source.instance)$ clauses with three distinct variables each.
+
+    *Step 2 -- Target.* Each clause has three exactly-one local assignments, giving #graph-num-vertices(oit_mis.target.instance) vertices and #graph-num-edges(oit_mis.target.instance) edges; the bound is $m = #oit_mis.target.instance.bound$.
+
+    *Step 3 -- Witness.* The assignment $(#fmt-values(oit_mis_sol.source_config))$ selects target vertices #oit_mis_sol.target_config.enumerate().filter(((i, x)) => x).map(((i, x)) => str(i)).join(", "), one per clause #sym.checkmark
+  ],
+)[
+  One vertex per clause and assignment of the clause's distinct variables with exactly one true literal occurrence. Vertices of one clause form a clique, and vertices that give a shared variable different values are adjacent. The bound is the number of clauses $m$#footnote[Reduction not independently verified from literature; correctness is checked exhaustively by the implementation tests.]. Each clause has at most three such assignments, so the target has at most $3 m$ vertices and $9 m^2 \/ 2$ edges.
+][
+  _Construction._ For each clause $C_j$ with distinct variables $X_j$ (one to three of them), list every assignment $alpha : X_j -> {0, 1}$ under which exactly one of the three literal occurrences of $C_j$ is true; repeated literals count once per occurrence. Create a vertex $(j, alpha)$ for each. Join $(j, alpha)$ and $(j', beta)$ when $j = j'$, or when $alpha(x) != beta(x)$ for some $x in X_j inter X_(j')$. Set the bound to $m$.
+
+  _Correctness._ ($arrow.r.double$) A one-in-three assignment $sigma$ restricts to an admissible $alpha_j = sigma|_(X_j)$ for every clause. These $m$ vertices lie in distinct clauses and all agree with $sigma$, so they are independent. ($arrow.l.double$) An independent set of size at least $m$ has at most one vertex per clause clique, hence exactly one $(j, alpha_j)$ per clause. Any two of them agree on shared variables, so their union is a partial assignment that makes exactly one literal of every clause true. A clause with no admissible assignment, such as $(x, x, x)$, leaves its clique empty and makes the bound unreachable.
+
+  _Solution extraction._ Validate the target and reject a selection that is dependent or smaller than $m$. Combine the selected local assignments; variables occurring in no clause are unconstrained and set to false.
+
+  _Size._ With three distinct variables exactly the three single-literal assignments qualify. With two distinct variables the all-true assignment would make at least two occurrences true, leaving at most three; one variable allows at most two. Hence at most $3m$ vertices and $binom(3m, 2) <= 9 m^2 \/ 2$ edges.
+]
+
+#let mt_mis = load-example("MonochromaticTriangle", "DecisionMaximumIndependentSet")
+#let mt_mis_sol = mt_mis.solutions.at(0)
+#reduction-rule("MonochromaticTriangle", "DecisionMaximumIndependentSet",
+  example: true,
+  example-caption: [Two triangles sharing an edge],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(mt_mis) + " -o mt.json",
+      "pred reduce mt.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate mt.json --config " + cli-config(mt_mis_sol.source_config),
+    )
+    *Step 1 -- Source.* $G$ has #graph-num-vertices(mt_mis.source.instance) vertices, #graph-num-edges(mt_mis.source.instance) edges and $t = #mt_mis.source.instance.triangles.len()$ triangles sharing the edge ${1, 2}$.
+
+    *Step 2 -- Target.* $6 t = #graph-num-vertices(mt_mis.target.instance)$ vertices; $2 dot 15$ clique edges plus $3 dot 3 dot 2$ disagreements on the shared edge give #graph-num-edges(mt_mis.target.instance) edges. The bound is $t = #mt_mis.target.instance.bound$.
+
+    *Step 3 -- Witness.* The edge colouring $(#fmt-values(mt_mis_sol.source_config))$ selects target vertices #mt_mis_sol.target_config.enumerate().filter(((i, x)) => x).map(((i, x)) => str(i)).join(", "), one colouring per triangle #sym.checkmark
+  ],
+)[
+  One vertex per triangle and 2-colouring of its three edges that is not monochromatic (six per triangle). Colourings of one triangle form a clique, and colourings that give a shared edge different colours are adjacent; the bound is the number of triangles $t$#footnote[Reduction not independently verified from literature; correctness is checked exhaustively by the implementation tests.]. The target has exactly $6 t$ vertices and at most $9 t^2 + 6 t$ edges.
+][
+  _Construction._ For each triangle $T$ of $G$ with edges $e_1, e_2, e_3$, create a vertex $(T, gamma)$ for each of the six colourings $gamma : {e_1, e_2, e_3} -> {0, 1}$ that is not constant. Join $(T, gamma)$ and $(T', delta)$ when $T = T'$, or when $gamma(e) != delta(e)$ for an edge $e$ of both triangles. Set the bound to $t$.
+
+  _Correctness._ ($arrow.r.double$) A colouring $c$ of $E$ with no monochromatic triangle restricts to a non-constant $gamma_T = c|_T$ on every triangle; these $t$ vertices lie in distinct triangles and agree with $c$, so they are independent. ($arrow.l.double$) An independent set of size at least $t$ holds exactly one $(T, gamma_T)$ per triangle, and these agree on shared edges. Their union colours every edge that lies in a triangle, and no triangle is monochromatic.
+
+  _Solution extraction._ Validate the target and reject a selection that is dependent or smaller than $t$. Combine the selected colourings; edges in no triangle are unconstrained and get colour 0.
+
+  _Size._ Each triangle contributes a 6-clique (15 edges). Two distinct triangles share at most one edge, and on a shared edge the $3 times 3$ colourings with each fixed colour yield $18$ disagreeing pairs. With at most $binom(t, 2)$ such pairs the edge count is at most $15 t + 9 t (t - 1) = 9 t^2 + 6 t$.
+]
+
+#let nmts_mis = load-example("NumericalMatchingWithTargetSums", "DecisionMaximumIndependentSet")
+#let nmts_mis_sol = nmts_mis.solutions.at(0)
+#reduction-rule("NumericalMatchingWithTargetSums", "DecisionMaximumIndependentSet",
+  example: true,
+  example-caption: [$m = 3$ pairs],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(nmts_mis) + " -o nmts.json",
+      "pred reduce nmts.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate nmts.json --config " + cli-config(nmts_mis_sol.source_config),
+    )
+    *Step 1 -- Source.* $x = (#fmt-values(nmts_mis.source.instance.sizes_x))$, $y = (#fmt-values(nmts_mis.source.instance.sizes_y))$, $B = (#fmt-values(nmts_mis.source.instance.targets))$.
+
+    *Step 2 -- Target.* The triples $(i, j, k)$ with $x_i + y_j = B_k$ give #graph-num-vertices(nmts_mis.target.instance) vertices and #graph-num-edges(nmts_mis.target.instance) edges; the bound is $m = #nmts_mis.target.instance.bound$.
+
+    *Step 3 -- Witness.* The matching $pi = (#fmt-values(nmts_mis_sol.source_config))$ has sums $1 + 2$, $2 + 3$, $3 + 1$, i.e. targets $3, 5, 4$; it selects target vertices #nmts_mis_sol.target_config.enumerate().filter(((i, x)) => x).map(((i, x)) => str(i)).join(", ") #sym.checkmark
+  ],
+)[
+  One vertex per index triple $(i, j, k)$ with $x_i + y_j = B_k$, adjacent when two triples share an index of the same kind; the bound is $m$#footnote[Reduction not independently verified from literature; correctness is checked exhaustively by the implementation tests.]. Through #link(<thm:Numerical3DimensionalMatching-to-NumericalMatchingWithTargetSums>)[Numerical 3-Dimensional Matching $arrow.r$ NMTS], this also connects 3-dimensional numerical matching to MIS. The target has at most $m^3$ vertices and $3 m^5 \/ 2$ edges.
+][
+  _Construction._ Given sizes $x_1, dots, x_m$, $y_1, dots, y_m$ and targets $B_1, dots, B_m$, create a vertex for every triple $(i, j, k)$ with $x_i + y_j = B_k$ (sums compared exactly, without overflow). Join two triples when they agree in $i$, in $j$, or in $k$. Set the bound to $m$.
+
+  _Correctness._ ($arrow.r.double$) If the multiset ${x_i + y_(pi(i))}$ equals ${B_k}$, there is a bijection $kappa$ with $x_i + y_(pi(i)) = B_(kappa(i))$. The triples $(i, pi(i), kappa(i))$ are pairwise disjoint in every coordinate, an independent set of size $m$. ($arrow.l.double$) An independent set of size at least $m$ uses each $x$-index at most once, hence exactly $m$ triples using every $i$, every $j$ and every $k$ once. Setting $pi(i) = j$ for each selected $(i, j, k)$ gives a permutation whose pair sums are exactly the multiset of targets.
+
+  _Solution extraction._ Validate the target and reject a selection that is dependent or smaller than $m$. Sort the selected triples by $i$ and return their $j$ values.
+
+  _Size._ At most $m^3$ triples. Each of the $3 m$ indices lies in at most $m^2$ triples, so the edge count is at most $3 m binom(m^2, 2) <= 3 m^5 \/ 2$.
+]
+
 #let sat_kc = load-example("Satisfiability", "KColoring")
 #let sat_kc_sol = sat_kc.solutions.at(0)
 #reduction-rule("Satisfiability", "KColoring",
@@ -19025,6 +19235,34 @@ The following table shows concrete target-variable counts for example instances,
   _Correctness._ ($arrow.r.double$) If $c : V -> {0, dots, K-1}$ is a proper coloring, define $V_i = {v : c(v) = i}$. For $u, v in V_i$, $c(u) = c(v)$ implies ${u,v} in.not E$, so ${u,v} in overline(E)$, making $V_i$ a clique in $overline(G)$. The $K$ color classes partition $V$ into at most $K' = K$ cliques. ($arrow.l.double$) If $V_0, dots, V_(k-1)$ is a partition of $overline(G)$ into $k <= K'$ cliques, then each $V_i$ is an independent set in $G$. Assigning color $i$ to all vertices in $V_i$ gives a proper $k$-coloring of $G$.
 
   _Solution extraction._ Given a partition $V_0, dots, V_(k-1)$ into cliques, assign color $i$ to every vertex in $V_i$.
+]
+
+#let pic_kc = load-example("PartitionIntoCliques", "KColoring")
+#let pic_kc_sol = pic_kc.solutions.at(0)
+#reduction-rule("PartitionIntoCliques", "KColoring",
+  example: true,
+  example-caption: [$n = #graph-num-vertices(pic_kc.source.instance)$ vertices, $K = #pic_kc.source.instance.num_cliques$ cliques],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(pic_kc) + " -o pic.json",
+      "pred reduce pic.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate pic.json --config " + cli-config(pic_kc_sol.source_config),
+    )
+    *Step 1 -- Source.* $G$ has $n = #graph-num-vertices(pic_kc.source.instance)$ vertices and $|E| = #graph-num-edges(pic_kc.source.instance)$ edges: cliques ${0, 1, 2}$ and ${3, 4}$ joined by ${2, 3}$; the clique bound is $K = #pic_kc.source.instance.num_cliques$.
+
+    *Step 2 -- Target.* $overline(G)$ has $#graph-num-vertices(pic_kc.target.instance)$ vertices and $binom(n, 2) - |E| = #graph-num-edges(pic_kc.target.instance)$ edges, with $#pic_kc.target.instance.num_colors$ colours.
+
+    *Step 3 -- Witness.* The colouring $(#fmt-values(pic_kc_sol.target_config))$ of $overline(G)$ is proper, and its colour classes are the cliques $(#fmt-values(pic_kc_sol.source_config))$ of $G$ #sym.checkmark
+  ],
+)[
+  The converse of the previous rule @karp1972: a clique of $G$ is an independent set of $overline(G)$, so a partition into at most $K$ cliques is a proper $K$-colouring of the complement. The target has $n$ vertices, $binom(n, 2) - |E|$ edges and $K <= n$ colours.
+][
+  _Construction._ Given $(G = (V, E), K)$ with $1 <= K <= |V|$, output the $K$-Coloring instance $(overline(G), K)$ with $overline(E) = {{u, v} : u != v, {u, v} in.not E}$.
+
+  _Correctness._ ($arrow.r.double$) A partition $V_0, dots, V_(k-1)$ of $V$ into $k <= K$ cliques of $G$ gives $c(v) = i$ for $v in V_i$. Two vertices of one class are adjacent in $G$, hence non-adjacent in $overline(G)$, so $c$ is a proper colouring with colours below $K$. ($arrow.l.double$) A proper colouring $c : V -> {0, dots, K-1}$ of $overline(G)$ has independent colour classes in $overline(G)$, which are cliques of $G$; the nonempty ones partition $V$ into at most $K$ cliques.
+
+  _Solution extraction._ Validate the target and reject an improper or out-of-range colouring; the colour of each vertex is its clique index.
 ]
 
 // 4. KColoring → Clustering (#924)
