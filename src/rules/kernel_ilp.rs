@@ -61,7 +61,7 @@ impl ReduceTo<ILP<bool>> for Kernel {
             vec![],
             ObjectiveSense::Minimize,
         )
-        .map_err(Self::target_construction)?;
+        .map_err(<Self as ReduceTo<ILP<bool>>>::target_construction)?;
         Ok(Self::Result { target })
     }
 }

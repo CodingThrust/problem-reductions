@@ -41,6 +41,9 @@
 //! - [`PartitionIntoTriangles`]: Partition vertices into triangles
 //! - [`MaximumMatching`]: Maximum weight matching
 //! - [`MinimumMaximalMatching`]: Minimum-size maximal matching
+//! - [`DominatingInducedMatching`]: Edges dominating every edge exactly once
+//! - [`EfficientDominatingSet`]: Vertices dominating every vertex exactly once
+//! - [`ThreeEdgeColoring`]: Edge coloring with three colors
 //! - [`TravelingSalesman`]: Traveling Salesman (minimum weight Hamiltonian cycle)
 //! - [`SpinGlass`]: Ising model Hamiltonian
 //! - [`MinimumMultiwayCut`]: Minimum weight multiway cut
@@ -119,6 +122,8 @@ pub(crate) mod degree_constrained_spanning_tree;
 pub(crate) mod directed_hamiltonian_path;
 pub(crate) mod directed_two_commodity_integral_flow;
 pub(crate) mod disjoint_connecting_paths;
+pub(crate) mod dominating_induced_matching;
+pub(crate) mod efficient_dominating_set;
 pub(crate) mod eulerian_path;
 pub(crate) mod generalized_hex;
 pub(crate) mod graph_partitioning;
@@ -188,6 +193,7 @@ pub(crate) mod spin_glass;
 pub(crate) mod steiner_tree;
 pub(crate) mod strong_connectivity_augmentation;
 pub(crate) mod subgraph_isomorphism;
+pub(crate) mod three_edge_coloring;
 pub(crate) mod traveling_salesman;
 pub(crate) mod undirected_flow_lower_bounds;
 pub(crate) mod undirected_two_commodity_integral_flow;
@@ -202,6 +208,8 @@ pub use degree_constrained_spanning_tree::DegreeConstrainedSpanningTree;
 pub use directed_hamiltonian_path::DirectedHamiltonianPath;
 pub use directed_two_commodity_integral_flow::DirectedTwoCommodityIntegralFlow;
 pub use disjoint_connecting_paths::DisjointConnectingPaths;
+pub use dominating_induced_matching::DominatingInducedMatching;
+pub use efficient_dominating_set::EfficientDominatingSet;
 pub use eulerian_path::EulerianPath;
 pub use generalized_hex::GeneralizedHex;
 pub use graph_partitioning::GraphPartitioning;
@@ -271,6 +279,7 @@ pub use spin_glass::SpinGlass;
 pub use steiner_tree::SteinerTree;
 pub use strong_connectivity_augmentation::StrongConnectivityAugmentation;
 pub use subgraph_isomorphism::SubgraphIsomorphism;
+pub use three_edge_coloring::ThreeEdgeColoring;
 pub use traveling_salesman::TravelingSalesman;
 pub use undirected_flow_lower_bounds::UndirectedFlowLowerBounds;
 pub use undirected_two_commodity_integral_flow::UndirectedTwoCommodityIntegralFlow;
@@ -281,6 +290,9 @@ pub(crate) fn canonical_model_example_specs() -> Vec<crate::example_db::specs::M
     specs.extend(bounded_diameter_spanning_tree::canonical_model_example_specs());
     specs.extend(degree_constrained_spanning_tree::canonical_model_example_specs());
     specs.extend(directed_hamiltonian_path::canonical_model_example_specs());
+    specs.extend(dominating_induced_matching::canonical_model_example_specs());
+    specs.extend(efficient_dominating_set::canonical_model_example_specs());
+    specs.extend(three_edge_coloring::canonical_model_example_specs());
     specs.extend(eulerian_path::canonical_model_example_specs());
     specs.extend(maximum_independent_set::canonical_model_example_specs());
     specs.extend(maximum_independent_set::decision_canonical_model_example_specs());

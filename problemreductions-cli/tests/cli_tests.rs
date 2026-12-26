@@ -268,7 +268,7 @@ fn test_list_json_respects_category_filter() {
     assert!(output.status.success());
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let variants = json["variants"].as_array().unwrap();
-    assert_eq!(json["num_types"], 10);
+    assert_eq!(json["num_types"], 12);
     assert!(
         variants
             .iter()
@@ -9542,6 +9542,45 @@ fn test_create_minimum_multiway_cut_rejects_single_terminal() {
         stderr.contains("terminal") || stderr.contains("Terminal"),
         "expected terminal-related error, got: {stderr}"
     );
+}
+
+#[test]
+fn test_create_cardinality_accepts_blank_lists() {
+    // A blank row is an empty list, and a blank flat list is empty.
+    let output = pred()
+        .args([
+            "create",
+            "BooleanCardinalityConstraints",
+            "--num-vars",
+            "2",
+            "--literals",
+            ";1,-2",
+            "--lower-bounds",
+            "0,1",
+            "--upper-bounds",
+            "0,1",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["data"]["literals"], serde_json::json!([[], [1, -2]]));
+    let output = pred()
+        .args([
+            "create",
+            "MaximumIndependentSet",
+            "--graph",
+            "0-1",
+            "--weights",
+            " ",
+        ])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
 }
 
 #[test]
