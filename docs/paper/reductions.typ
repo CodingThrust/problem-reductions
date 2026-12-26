@@ -13194,7 +13194,7 @@ These constructions use the checked sparse penalty and extraction contracts abov
   _Representation and size._ The implementation checks that $m$ fits the exact target score type. Every feasible independent set has size at most $m$, so all partial sums of its unit weights also fit. Repeated literals remain distinct vertices. Complementary occurrences within a clause may add a duplicate edge; this does not affect feasibility. With $L = sum_j k_j$, the stored edge count is at most $2 binom(L, 2) <= L^2$, and the vertex count is exactly $L$.
 ]
 
-*Conflict-graph reductions to Decision MIS.* The next seven rules share one pattern. Each lists the candidate _pieces_ of a source solution, creates one unit-weight target vertex per piece, joins two vertices whenever their pieces cannot appear together, and sets the decision bound to the number of pieces every source solution needs. A conflict-free selection of that many pieces is exactly a source solution.
+*Conflict-graph reductions to Decision MIS.* The next seven rules target decision MIS. The first is a plain complement; the other six share one pattern. Each lists the candidate _pieces_ of a source solution, creates one unit-weight target vertex per piece, joins two vertices whenever their pieces cannot appear together, and sets the decision bound to the number of pieces every source solution needs. A conflict-free selection of that many pieces is exactly a source solution.
 
 #let kc_mis = load-example("KClique", "DecisionMaximumIndependentSet")
 #let kc_mis_sol = kc_mis.solutions.at(0)
@@ -13311,7 +13311,7 @@ These constructions use the checked sparse penalty and extraction contracts abov
 
   _Solution extraction._ Validate the target and reject a selection that is dependent or smaller than $q$. Assign group $i$ to the vertices of the $i$-th selected triple.
 
-  _Size._ An admissible triple contains an edge and one further vertex, so there are at most $|E| (n - 2) <= |E| n$ of them. An admissible triple through $v$ contains an edge at $v$, so $v$ lies in $t_v <= deg(v) n$ triples, and the edge count is at most $sum_v t_v^2 \/ 2 <= n^2 \/ 2 dot sum_v deg(v)^2 <= |E| n^3$.
+  _Size._ An admissible triple contains an edge and one further vertex, so there are at most $|E| (n - 2) <= |E| n$ of them. An admissible triple through $v$ contains an edge at $v$, so $v$ lies in $t_v <= deg(v) n$ triples. Since $deg(v) <= n$, $sum_v deg(v)^2 <= n sum_v deg(v) = 2 |E| n$, and the edge count is at most $sum_v t_v^2 \/ 2 <= n^2 \/ 2 dot sum_v deg(v)^2 <= |E| n^3$.
 ]
 
 #let oit_mis = load-example("OneInThreeSatisfiability", "DecisionMaximumIndependentSet")
@@ -13341,7 +13341,7 @@ These constructions use the checked sparse penalty and extraction contracts abov
 
   _Solution extraction._ Validate the target and reject a selection that is dependent or smaller than $m$. Combine the selected local assignments; variables occurring in no clause are unconstrained and set to false.
 
-  _Size._ With three distinct variables exactly the three single-literal assignments qualify. With two distinct variables the all-true assignment would make at least two occurrences true, leaving at most three; one variable allows at most two. Hence at most $3m$ vertices and $binom(3m, 2) <= 9 m^2 \/ 2$ edges.
+  _Size._ Let $d = |X_j|$. With $d = 3$ each occurrence has its own variable, so exactly the three single-literal assignments qualify. Flipping every variable of $X_j$ flips every occurrence, so an assignment and its complement have true counts summing to 3 and cannot both equal 1. The $2^d$ local assignments form $2^(d-1)$ complementary pairs, so for $d <= 2$ at most $2^(d-1) <= 2$ qualify. Hence at most $3m$ vertices and $binom(3m, 2) <= 9 m^2 \/ 2$ edges.
 ]
 
 #let mt_mis = load-example("MonochromaticTriangle", "DecisionMaximumIndependentSet")
@@ -19256,7 +19256,7 @@ The following table shows concrete target-variable counts for example instances,
     *Step 3 -- Witness.* The colouring $(#fmt-values(pic_kc_sol.target_config))$ of $overline(G)$ is proper, and its colour classes are the cliques $(#fmt-values(pic_kc_sol.source_config))$ of $G$ #sym.checkmark
   ],
 )[
-  The converse of the previous rule @karp1972: a clique of $G$ is an independent set of $overline(G)$, so a partition into at most $K$ cliques is a proper $K$-colouring of the complement. The target has $n$ vertices, $binom(n, 2) - |E|$ edges and $K <= n$ colours.
+  The converse of #link(<thm:KColoring-to-PartitionIntoCliques>)[KColoring $arrow.r$ Partition into Cliques] @karp1972: a clique of $G$ is an independent set of $overline(G)$, so a partition into at most $K$ cliques is a proper $K$-colouring of the complement. The target has $n$ vertices, $binom(n, 2) - |E|$ edges and $K <= n$ colours.
 ][
   _Construction._ Given $(G = (V, E), K)$ with $1 <= K <= |V|$, output the $K$-Coloring instance $(overline(G), K)$ with $overline(E) = {{u, v} : u != v, {u, v} in.not E}$.
 
