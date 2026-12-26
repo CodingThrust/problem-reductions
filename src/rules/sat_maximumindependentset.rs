@@ -9,7 +9,7 @@
 //! where we pick exactly one literal from each clause.
 
 use crate::models::decision::Decision;
-use crate::models::formula::Satisfiability;
+use crate::models::formula::{CNFClause, Satisfiability};
 use crate::models::graph::MaximumIndependentSet;
 use crate::reduction;
 use crate::rules::traits::{ReduceTo, ReductionResult};
@@ -43,6 +43,68 @@ impl BoolVar {
     pub fn is_complement(&self, other: &BoolVar) -> bool {
         self.name == other.name && self.neg != other.neg
     }
+}
+
+/// Unit-weight MIS with one vertex per literal occurrence, in clause order.
+///
+/// Occurrences of one clause form a clique and complementary occurrences are
+/// adjacent, so an independent set is a consistent choice of at most one literal
+/// per clause.
+pub(crate) fn literal_conflict_mis(
+    clauses: &[CNFClause],
+) -> (Vec<BoolVar>, MaximumIndependentSet<SimpleGraph, One>) {
+    let mut literals: Vec<BoolVar> = Vec::new();
+    let mut edges: Vec<(usize, usize)> = Vec::new();
+
+    // First pass: add vertices for each literal in each clause
+    // and add clique edges within each clause
+    for clause in clauses {
+        let clause_start = literals.len();
+
+        for &lit in &clause.literals {
+            literals.push(BoolVar::from_literal(lit));
+        }
+
+        let vertex_count = literals.len();
+        for i in clause_start..vertex_count {
+            for j in (i + 1)..vertex_count {
+                edges.push((i, j));
+            }
+        }
+    }
+
+    let vertex_count = literals.len();
+    // Add complementary-literal edges. Within a clause these may duplicate
+    // clique edges; retain each undirected pair once.
+    for i in 0..vertex_count {
+        for j in (i + 1)..vertex_count {
+            if literals[i].is_complement(&literals[j]) {
+                edges.push((i, j));
+            }
+        }
+    }
+
+    let target = MaximumIndependentSet::new(
+        SimpleGraph::new(
+            vertex_count,
+            super::graph_helpers::unique_undirected_edges(edges),
+        ),
+        vec![One; vertex_count],
+    );
+    (literals, target)
+}
+
+/// Make the literals of the selected vertices true and leave other variables false.
+pub(crate) fn assignment_from_selected_literals(
+    num_vars: usize,
+    literals: &[BoolVar],
+    selected: &[bool],
+) -> Vec<bool> {
+    let mut assignment = vec![false; num_vars];
+    for (literal, _) in literals.iter().zip(selected).filter(|&(_, &chosen)| chosen) {
+        assignment[literal.name] = !literal.neg;
+    }
+    assignment
 }
 
 /// Result of reducing Satisfiability to MaximumIndependentSet.
@@ -88,13 +150,11 @@ impl ReductionResult for ReductionSATToIS {
             "target independent set does not certify satisfiability",
         )?;
 
-        let mut assignment = vec![false; self.num_source_variables];
-        for (literal, &selected) in self.literals.iter().zip(target_solution) {
-            if selected {
-                assignment[literal.name] = !literal.neg;
-            }
-        }
-        Ok(assignment)
+        Ok(assignment_from_selected_literals(
+            self.num_source_variables,
+            &self.literals,
+            target_solution,
+        ))
     }
 }
 
@@ -128,44 +188,7 @@ impl ReduceTo<Decision<MaximumIndependentSet<SimpleGraph, One>>> for Satisfiabil
                 self.num_clauses(),
                 "representing the satisfying independent-set cardinality",
             )?;
-        let mut literals: Vec<BoolVar> = Vec::new();
-        let mut edges: Vec<(usize, usize)> = Vec::new();
-
-        // First pass: add vertices for each literal in each clause
-        // and add clique edges within each clause
-        for clause in self.clauses() {
-            let clause_start = literals.len();
-
-            for &lit in &clause.literals {
-                literals.push(BoolVar::from_literal(lit));
-            }
-
-            let vertex_count = literals.len();
-            for i in clause_start..vertex_count {
-                for j in (i + 1)..vertex_count {
-                    edges.push((i, j));
-                }
-            }
-        }
-
-        let vertex_count = literals.len();
-        // Add complementary-literal edges. Within a clause these may duplicate
-        // clique edges; retain each undirected pair once.
-        for i in 0..vertex_count {
-            for j in (i + 1)..vertex_count {
-                if literals[i].is_complement(&literals[j]) {
-                    edges.push((i, j));
-                }
-            }
-        }
-
-        let target = MaximumIndependentSet::new(
-            SimpleGraph::new(
-                vertex_count,
-                super::graph_helpers::unique_undirected_edges(edges),
-            ),
-            vec![One; vertex_count],
-        );
+        let (literals, target) = literal_conflict_mis(self.clauses());
 
         Ok(ReductionSATToIS {
             target: Decision::new(target, target_size),
@@ -179,7 +202,6 @@ impl ReduceTo<Decision<MaximumIndependentSet<SimpleGraph, One>>> for Satisfiabil
 #[cfg(feature = "example-db")]
 pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::RuleExampleSpec> {
     use crate::export::SolutionPair;
-    use crate::models::formula::CNFClause;
 
     fn sat_seven_clause_example() -> Satisfiability {
         Satisfiability::new(

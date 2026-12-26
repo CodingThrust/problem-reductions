@@ -34,7 +34,7 @@
   let idx = (:)
   for e in _graph-edges-resolved {
     let key = e.source-name + "->" + e.target-name
-    if key not in idx { idx.insert(key, e) }
+    if key in idx { idx.at(key).push(e) } else { idx.insert(key, (e,)) }
   }
   idx
 }
@@ -431,6 +431,7 @@
   "MaximumLikelihoodRanking": [Maximum Likelihood Ranking],
   "OptimumCommunicationSpanningTree": [Optimum Communication Spanning Tree],
   "SquareTiling": [Square Tiling],
+  "Maximum2x2SquarePacking": [Maximum $2 times 2$ Square Packing],
 )
 
 // Definition label: "def:<ProblemName>" — each definition block must have a matching label
@@ -614,11 +615,15 @@
   #lbl]
 }
 
-// Find edge in graph-data by source/target names (O(1) lookup via pair index)
-#let find-edge(source, target) = {
-  let fwd = _edge-by-pair.at(source + "->" + target, default: none)
-  if fwd != none { fwd }
-  else { _edge-by-pair.at(target + "->" + source, default: none) }
+// Find the edge in graph-data between two problems whose endpoint variants
+// contain the given key-value pairs; the first edge when no variant is given.
+#let variant-matches(node, wanted) = wanted == none or wanted.pairs().all(((k, v)) => node.variant.at(k, default: none) == v)
+#let find-edge(source, target, source-variant: none, target-variant: none) = {
+  let fwd = _edge-by-pair.at(source + "->" + target, default: ()).filter(e =>
+    variant-matches(graph-data.nodes.at(e.source), source-variant) and
+    variant-matches(graph-data.nodes.at(e.target), target-variant))
+  if fwd.len() > 0 { fwd.first() }
+  else { _edge-by-pair.at(target + "->" + source, default: ()).at(0, default: none) }
 }
 
 // Build display name from a graph-data node (name + variant)
@@ -641,7 +646,7 @@
 #let format-parameter-contract(fields) = {
   let parts = fields.map(o => {
     if o.contract == "exact" { raw(o.field + " = " + o.formula) }
-    else if o.contract == "bound-only" { raw(o.field + " <= " + o.formula) }
+    else if o.contract == "upper_bound" { raw(o.field + " <= " + o.formula) }
     else { raw(o.field + " unavailable: " + o.reason) }
   })
   [_Parameter contract:_ #parts.join(", ").]
@@ -673,7 +678,7 @@
     ]
   }
   let arrow = sym.arrow.r
-  let edge = find-edge(source, target)
+  let edge = find-edge(source, target, source-variant: source-variant, target-variant: target-variant)
   let src-disp = if edge != none { variant-display(graph-data.nodes.at(edge.source)) }
                  else { display-name.at(source) }
   let tgt-disp = if edge != none { variant-display(graph-data.nodes.at(edge.target)) }
@@ -11295,6 +11300,28 @@ In all graph problems below, $G = (V, E)$ denotes an undirected graph with $|V| 
 }
 
 #{
+  let x = load-model-example("Maximum2x2SquarePacking")
+  let grid = x.instance.grid
+  let config = x.optimal_config
+  let legal = range(grid.len() - 1).map(r => range(grid.at(0).len() - 1).filter(c => grid.at(r).at(c) and grid.at(r).at(c + 1) and grid.at(r + 1).at(c) and grid.at(r + 1).at(c + 1)).map(c => (r, c))).flatten().chunks(2)
+  [
+    #problem-def("Maximum2x2SquarePacking")[
+      Given an $H times W$ bitmap $M$ with $M_(r,c) in {0, 1}$, a _square_ at position $(r, c)$, $0 <= r < H - 1$, $0 <= c < W - 1$, covers the four cells $(r + i, c + j)$ with $i, j in {0, 1}$. Find a largest set of squares that cover only available cells, those with $M = 1$, and pairwise share no cell.
+    ][
+      Packing $2 times 2$ squares in a region of the grid models placing nonoverlapping copies of a fixed pattern, for example atoms or image matches on a lattice. Packing unit squares in a simple polygon is NP-hard even for orthogonally convex grid polygons, in the $2 times 2$ form on the unit grid @abrahamsen2024. Two squares overlap exactly when both coordinates of their corners differ by at most one, so the problem is maximum independent set on the King's subgraph of the legal positions, and exact algorithms for that problem apply.
+
+      *Example.* The bitmap has rows #grid.map(row => row.map(c => if c {"1"} else {"0"}).join()).join(", "). Of its $#((grid.len() - 1) * (grid.at(0).len() - 1))$ positions, the #legal.len() at #legal.map(p => $(#p.at(0), #p.at(1))$).join(", ") are legal. Every square covers two cells of row 1, which has only five, so no #(x.optimal_value + 1) squares are disjoint. The witness $(#fmt-values(config))$ places squares at $(0, 0)$ and $(1, 2)$, which is optimal with value $#x.optimal_value$.
+
+      #pred-commands(
+        "pred create --example Maximum2x2SquarePacking -o packing.json",
+        "pred solve packing.json",
+        "pred evaluate packing.json --config " + cli-config(config),
+      )
+    ]
+  ]
+}
+
+#{
   let x = load-model-example("SquareTiling")
   let nc = x.instance.num_colors
   let tiles = x.instance.tiles
@@ -13074,6 +13101,42 @@ _Solution extraction and bounds._ Decode a string permutation, concatenate with 
   _Correctness._ ($arrow.r.double$) For binary $x_i, x_j$, the three McCormick inequalities are tight: $y_(i j) = x_i x_j$ is the unique feasible value. Hence the ILP objective equals $bold(x)^top Q bold(x)$, and any ILP minimizer is a QUBO minimizer. ($arrow.l.double$) Given a QUBO minimizer $bold(x)^*$, setting $y_(i j) = x_i^* x_j^*$ satisfies all constraints and achieves the same objective value.
 
   _Solution extraction._ Return the first $n$ variables (discard auxiliary $y_(i j)$).
+
+  _Numeric range._ The sum of all positive and the sum of all negative coefficients must be representable; otherwise the reduction reports an overflow or non-finite error. Then every partial sum of the objective, in any order, stays in range, so the source and the target evaluate the same assignments.
+]
+
+#let dq_di = load-example("DecisionQUBO", "DecisionILP")
+#let dq_di_sol = dq_di.solutions.at(0)
+#reduction-rule("DecisionQUBO", "DecisionILP",
+  example: true,
+  example-caption: [Three-variable QUBO threshold query.],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(dq_di) + " -o qubo.json",
+      "pred path " + problem-spec(dq_di.source) + " " + problem-spec(dq_di.target) + " --limit 1 -o paths.json",
+      "jq '.paths[0]' paths.json > route.json",
+      "pred reduce qubo.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+    )
+    *Example.* The source minimizes $-x_0 - x_1 - x_2 + 2 x_0 x_1 + 2 x_1 x_2$ and asks for a value of at most #dq_di.source.instance.bound.
+    The target has #dq_di.target.instance.inner.variables.len() variables, the last two being the products, and #dq_di.target.instance.inner.constraints.len() constraints.
+    The assignment $bold(x) = (#fmt-values(dq_di_sol.source_config.map(b => if b {1} else {0})))$ makes both products zero and has value $#dq_di.source.instance.bound$, so its target witness is $(#fmt-values(dq_di_sol.target_config))$.
+    With bound $#(dq_di.source.instance.bound - 1)$ the answer is NO: choosing $x_1$ and any other variable adds $2$, so no assignment goes below $#dq_di.source.instance.bound$.
+  ],
+)[
+  Asks whether a QUBO with integer coefficients has an assignment of value at most $B$. The McCormick linearization that turns QUBO into an integer program keeps the objective value of every assignment, so the same bound $B$ serves the integer program.
+][
+  _Construction._ Let $Q in ZZ^(n times n)$ be upper triangular with $m$ nonzero off-diagonal entries. Keep $x_0, dots, x_(n-1)$ and add a binary variable $y_(i j)$ for each $i < j$ with $Q_(i j) != 0$, with constraints $y_(i j) <= x_i$, $y_(i j) <= x_j$ and $y_(i j) >= x_i + x_j - 1$. Minimize $sum_i Q_(i i) x_i + sum_(i<j) Q_(i j) y_(i j)$ with bound $B$.
+
+  _Correctness._ For binary values the three constraints hold iff $y_(i j) = x_i x_j$. Hence every $bold(x)$ extends to exactly one feasible point, and its objective equals $bold(x)^top Q bold(x)$.
+  ($arrow.r.double$) If $bold(x)^top Q bold(x) <= B$, this extension is feasible and meets the bound.
+  ($arrow.l.double$) A feasible point meeting the bound has $bold(x)^top Q bold(x)$ as its objective, so $bold(x)$ meets the bound too. The two answers are therefore equal.
+
+  _Solution extraction._ Require a feasible target assignment that meets the bound and return its first $n$ values.
+
+  _Size._ The target has $n + m$ variables, $3m$ constraints, $7m$ nonzeros, and constraint coefficients and right-hand sides of magnitude at most $1$.
+
+  _Integer range._ The source and the target add the same terms in different orders, so a checked partial sum could overflow on one side only. The reduction therefore requires the sum $P$ of all positive coefficients and the sum $N$ of all negative ones to fit in 64 bits, and reports an overflow error otherwise. Every partial sum of every assignment, in any order, lies in $[N, P]$, so both sides evaluate every assignment without overflow. The next step, to Satisfiability, accepts the same range. An overflow is never reported as a NO answer.
 ]
 
 #let cs_ilp = load-example("CircuitSAT", "ILP")
@@ -13192,6 +13255,248 @@ These constructions use the checked sparse penalty and extraction contracts abov
   _Solution extraction._ Validate the target configuration and require a finite independent-set value exactly $m$ before decoding. For $v_(j,i) in S$ with literal $x_k$, set $x_k = 1$; for $overline(x_k)$, set $x_k = 0$. Unselected variables may be set to false. The aggregate map returns true precisely at value $m$. An optimal value below $m$ proves that the source formula is unsatisfiable; it does not provide a satisfying assignment. An empty formula has threshold zero; any empty clause makes the threshold unattainable.
 
   _Representation and size._ The implementation checks that $m$ fits the exact target score type. Every feasible independent set has size at most $m$, so all partial sums of its unit weights also fit. Repeated literals remain distinct vertices. Complementary occurrences within a clause may add a duplicate edge; this does not affect feasibility. With $L = sum_j k_j$, the stored edge count is at most $2 binom(L, 2) <= L^2$, and the vertex count is exactly $L$.
+]
+
+#let m2s_mis = load-example("Maximum2Satisfiability", "MaximumIndependentSet")
+#let m2s_mis_sol = m2s_mis.solutions.at(0)
+#reduction-rule("Maximum2Satisfiability", "MaximumIndependentSet",
+  example: true,
+  example-caption: [$m = #m2s_mis.source.instance.clauses.len()$ clauses on $n = #m2s_mis.source.instance.num_vars$ variables],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(m2s_mis) + " -o max2sat.json",
+      "pred reduce max2sat.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate max2sat.json --config " + cli-config(m2s_mis_sol.source_config),
+    )
+
+    *Step 1 -- Vertices.* The #m2s_mis.source.instance.clauses.len() clauses are all sign patterns on two variables, giving #graph-num-vertices(m2s_mis.target.instance) literal vertices and #graph-num-edges(m2s_mis.target.instance) edges.
+
+    *Step 2 -- Verify the witness.* The target witness selects #m2s_mis_sol.target_config.filter(x => x).len() vertices and decodes to $(#fmt-values(m2s_mis_sol.source_config))$. Every assignment violates exactly one of these clauses, so three satisfied clauses are optimal #sym.checkmark.
+  ],
+)[
+  Each clause contributes its two literal occurrences as a pair of adjacent vertices, and complementary occurrences are adjacent. The largest consistent choice of at most one literal per clause has as many literals as clauses that can be satisfied together.
+][
+  _Construction._ For clauses $C_1, dots, C_m$ in order, create one vertex for each of the two literal occurrences of $C_j$ and join them. Also join every two occurrences whose literals are complementary. Repeated literals and tautologies are ordinary occurrences. Call the graph $H$.
+
+  _Correctness._ ($arrow.r.double$) Given an assignment satisfying $k$ clauses, choose one true literal occurrence in each. No two chosen literals are complementary and no two lie in one clause, so $alpha(H) >= k$. ($arrow.l.double$) Given an independent set of size $k$ in $H$, its literals contain no complementary pair, so some assignment makes all of them true. They lie in $k$ different clauses, all of which are satisfied. Therefore the source optimum equals $alpha(H)$, and the value map is the identity.
+
+  _Solution extraction._ Make each chosen literal true and set the remaining variables to false. At least as many clauses are satisfied as vertices were chosen, so a maximum independent set gives an optimal assignment.
+
+  _Size._ There are exactly $2m$ vertices. If $p$ occurrences are positive, at most $p(2m - p) <= m^2$ pairs are complementary, so there are at most $m^2 + m$ edges.
+]
+
+#let kc_mis = load-example("KColoring", "DecisionMaximumIndependentSet")
+#let kc_mis_sol = kc_mis.solutions.at(0)
+#reduction-rule("KColoring", "DecisionMaximumIndependentSet",
+  example: true,
+  example-caption: [$n = #graph-num-vertices(kc_mis.source.instance)$ vertices and $k = #kc_mis.source.instance.num_colors$ colors],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(kc_mis) + " -o kcoloring.json",
+      "pred reduce kcoloring.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate kcoloring.json --config " + cli-config(kc_mis_sol.source_config),
+    )
+
+    *Step 1 -- Graph.* Each of the #graph-num-vertices(kc_mis.source.instance) vertices of the cycle has #kc_mis.source.instance.num_colors color choices, giving #graph-num-vertices(kc_mis.target.instance.inner) vertices and #graph-num-edges(kc_mis.target.instance.inner) edges. The bound is #kc_mis.target.instance.bound.
+
+    *Step 2 -- Verify the witness.* The target witness selects #kc_mis_sol.target_config.filter(x => x).len() vertices and decodes to the coloring $(#fmt-values(kc_mis_sol.source_config))$, whose colors alternate around the cycle #sym.checkmark.
+  ],
+)[
+  Each vertex becomes a clique with one vertex per color, and equal colors are adjacent across every edge. A proper coloring is an independent set meeting all $n$ cliques. This applies to the variant with a runtime number of colors.
+][
+  _Construction._ Let $G = (V, E)$ with $n = |V|$, and let $k' = min(k, n)$. For every source vertex $v$ create the clique $(v, 0), dots, (v, k'-1)$. For every edge ${u, v}$ and color $c < k'$, join $(u, c)$ to $(v, c)$. The bound is $n$.
+
+  _Correctness._ A coloring uses at most $n$ different colors, and renaming colors preserves properness, so $G$ has a proper $k$-coloring if and only if it has a proper $k'$-coloring. ($arrow.r.double$) A proper $k'$-coloring $f$ selects the $n$ vertices $(v, f(v))$, and no edge joins two of them. ($arrow.l.double$) An independent set of size $n$ contains exactly one vertex of each of the $n$ cliques, so it assigns one color to each source vertex, and adjacent source vertices receive different colors. For $k = 0$ and $n > 0$ the graph is empty and the bound is unattainable; for $n = 0$ the bound is $0$.
+
+  _Solution extraction._ Require an independent set of size $n$ and return the chosen color of each vertex.
+
+  _Size._ There are $n k'$ vertices and $n k'(k'-1) \/ 2 + |E| k' <= n k^2 \/ 2 + |E| k$ edges.
+]
+
+#let ss_mis = load-example("SubsetSum", "DecisionMaximumIndependentSet")
+#let ss_mis_sol = ss_mis.solutions.at(0)
+#reduction-rule("SubsetSum", "DecisionMaximumIndependentSet",
+  example: true,
+  example-caption: [$n = #subsetsum-num-elements(ss_mis.source.instance)$ elements and target $T = #ss_mis.source.instance.target$],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(ss_mis) + " -o subsetsum.json",
+      "pred reduce subsetsum.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate subsetsum.json --config " + cli-config(ss_mis_sol.source_config),
+    )
+
+    *Step 1 -- Graph.* Sizes $(#fmt-values(ss_mis.source.instance.sizes))$ and target $T = #ss_mis.source.instance.target$ need $B = #(ss_mis.target.instance.bound / subsetsum-num-elements(ss_mis.source.instance))$ bits, so there are $n B = #ss_mis.target.instance.bound$ adder cells. They contribute #graph-num-vertices(ss_mis.target.instance.inner) vertices and #graph-num-edges(ss_mis.target.instance.inner) edges, and the bound is #ss_mis.target.instance.bound.
+
+    *Step 2 -- Verify the witness.* The target witness selects #ss_mis_sol.target_config.filter(x => x).len() vertices, one per cell, and decodes to $(#fmt-values(ss_mis_sol.source_config))$, whose selected sizes sum to $T$ #sym.checkmark.
+  ],
+)[
+  A grid of full adders accumulates the selected sizes, one row per element and one column per bit. Each cell is a clique over the legal rows of the adder table, and vertices of neighboring cells are adjacent when a shared wire disagrees @een2006. With $B$ bits both target sizes are $O(n B)$.
+][
+  _Construction._ Let $a_1, dots, a_n$ be the sizes and $T$ the target, and let $B >= 1$ be the least width with $T < 2^B$ and $a_i < 2^B$ for all $i$. Let $a_(i,j)$ be bit $j$ of $a_i$, least significant first. Cell $(i, j)$ is a clique whose vertices are the tuples $(s, x, c, s', c') in {0,1}^5$ with
+  $ s + a_(i,j) x + c = s' + 2 c'. $
+  Here $s$ and $s'$ are the incoming and outgoing partial-sum bits, $x$ is the selection of element $i$, and $c$ and $c'$ are the incoming and outgoing carries. Keep only tuples with $s = 0$ in the first row, $c = 0$ in the first column, $c' = 0$ in the last column, and $s'$ equal to bit $j$ of $T$ in the last row. Order the cells row by row. Join vertices of $(i, j)$ and $(i, j+1)$ when their $x$ differ or the carry $c'$ of the first differs from $c$ of the second. Join vertices of $(i, j)$ and $(i+1, j)$ when $s'$ of the first differs from $s$ of the second. The bound is $n B$. If $n = 0$, the graph is empty and the bound is $0$ when $T = 0$ and $1$ otherwise.
+
+  _Correctness._ ($arrow.r.double$) Let $x$ select a subset with sum $T$. The sizes are nonnegative, so every prefix sum is at most $T < 2^B$. Adding the elements in order by ripple-carry addition therefore never carries out of the last column. The bits of this computation give one legal tuple in every cell, and all shared wires agree, so these $n B$ vertices are independent. ($arrow.l.double$) An independent set of size $n B$ contains exactly one vertex of each cell, and all shared wires agree. It therefore has one value $x_i$ in each row. Weighting the equations of row $i$ by $2^j$ and summing cancels the inner carries, and the outer carries are zero, so the partial sum grows by exactly $a_i x_i$. The first partial sum is $0$ and the last is $T$, hence $sum_i a_i x_i = T$.
+
+  _Solution extraction._ Require an independent set reaching the bound and return $x$ from the chosen tuple of cell $(i, 0)$ for each $i$.
+
+  _Size._ Three input bits determine a tuple, so a cell has at most $8$ vertices and $28$ internal edges, and each of its at most two later neighbors adds at most $64$ edges. This gives at most $8 n B$ vertices and $156 n B$ edges.
+
+  _Numbering._ The library numbers the vertices cell by cell in this order. Call a vertex live from its own step until the step of its last neighbor. While cell $(i, j)$ is processed, a live vertex lies in cells $(i, 0), dots, (i, j)$ or $(i-1, j), dots, (i-1, B-1)$: all other earlier cells have had every neighbor processed. These are at most $B + 1$ cells, so at most $8(B + 1)$ vertices are live. Passed to the #link(<thm:MaximumIndependentSet-to-KingsSubgraph>)[King's subgraph mapping], this order gives at most $(32 B + 38)(32 n B + 2)$ grid sites. The registered rule chooses its own order, so this bound is not registered.
+]
+
+#let ss_kmis = load-example("SubsetSum", "MaximumIndependentSet", target-variant: (graph: "KingsSubgraph", weight: "One"))
+#let ss_kmis_sol = ss_kmis.solutions.at(0)
+#reduction-rule("SubsetSum", "MaximumIndependentSet",
+  target-variant: (graph: "KingsSubgraph", weight: "One"),
+  example: true,
+  example-target-variant: (graph: "KingsSubgraph", weight: "One"),
+  example-caption: [Sizes $(#fmt-values(ss_kmis.source.instance.sizes))$ and target $T = #ss_kmis.source.instance.target$],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(ss_kmis) + " -o subsetsum.json",
+      "pred path " + problem-spec(ss_kmis.source) + " " + problem-spec(ss_kmis.target) + " --limit 1 -o paths.json",
+      "jq '.paths[0]' paths.json > route.json",
+      "pred reduce subsetsum.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+    )
+    *Example.* With two items the comparator applies. Here $B = 2$ and $W = 19$, so the two cycles have $2 W + 2 = 40$ sites each and the threshold is $K = 40$. The target has #ss_kmis.target.instance.graph.positions.len() sites. The witness selects #ss_kmis_sol.target_config.filter(x => x).len() of them, so both cycles alternate, and it decodes to $(#fmt-values(ss_kmis_sol.source_config))$, selecting the size $2 = T$ #sym.checkmark.
+  ],
+)[
+  A ripple-carry adder array is laid out directly on the grid with four gadgets and wire paths, one cell per item bit. The unit-weight King's subgraph has $O(n B)$ sites and a threshold $K$ with $alpha <= K$, and $alpha = K$ exactly when a subset sums to $T$. The copy-line route of @nguyen2023 needs $Theta(n B^2)$ sites for the same adder array in row-major order.
+][
+  _Pieces._ A _piece_ is a set of sites in which each non-pin site carries two points and each pin one point; its _bound_ $beta$ is the largest number of points on an independent set of the piece. The gadgets are, with `o` a non-pin site, a letter a pin, and rows listed top to bottom:
+  #align(center, grid(columns: 4, column-gutter: 2em, align: top,
+    raw(".......C.\nAooo...o.\n....ooo..\n....o.o..\n..ooo.oo.\nBo...oo.E\n.ooo..oo.\n.o..oo..F\n..D......"),
+    raw("........\n.o...o..\nA.ooo.oB\n..o.o.o.\n.o.oo.o.\n..oooo..\n..C..D.."),
+    raw("..C..\nAoooB\n.ooo.\n..D.."),
+    raw(".C.\nA.B\n.D."),
+  ))
+  Writing each pin letter for its occupation, the independent sets attaining the bound are exactly those with: full adder ($beta = 24$) $E = F$ and $A + B + (1 - C) = (1 - D) + 2E$; parity gadget ($beta = 15$) $A + B + C + D$ odd; crossing ($beta = 5$) $A = B$ and $C = 1 - D$; tap ($beta = 2$) $A = B$ and $C = D = 1 - A$. Exhaustive enumeration of the at most $2^6$ pin patterns verifies this, and every other pattern scores at most $beta - 1$. A _wire edge_ is two adjacent pins ($beta = 1$, exactly one occupied), so a path of $k$ wire edges makes its ends equal iff $k$ is even. A _terminal_ $b in {0, 1}$ is one pin with $b$ points; for $b = 0$ the site is deleted.
+
+  _Construction ($n >= 3$)._ Let $B$ be the least width with all $a_i, T < 2^B$, and let $a_(i,j)$, $T_j$ be their bits. Cell $(i, j)$ is translated by $(20 j, 28 i)$, with $y$ downward. It contains a full adder at $(0, 0)$, a parity gadget at $(-10, -12)$, crossings at $(5, -11)$ and $(5, -4)$, a crossing at $(1, 10)$ unless $i = n - 1$, a crossing at $(-10, -4)$ unless $j = 0$, and a tap at $(-5, -4)$ if $a_(i,j) = 1$ (coordinates are top-left corners). Wire paths connect: $D$ of cell $(i - 1, j)$ to $C$ (11 edges, 3 crossings traversed vertically, so the occupations agree); $F$ of cell $(i, j - 1)$ to $B$ (12 edges); $E$ of cell $(i, j - 1)$ to the parity input $C$ (9 edges, one vertical crossing); tap $D$ to the adder input $A$ (5 edges); tap $C$ to the parity input $D$ (2 edges); the parity output $B$ of cell $(i, j - 1)$ to the parity input $A$ (9 edges, one crossing traversed horizontally). The selection strand of row $i$ runs at $y = 28 i - 3$ through the taps (a two-edge path replaces a missing tap) and closes through a return strand at $y = 28 i + 11$; counting horizontal crossings as four edges and taps as two, this loop has even length $40 B + 32$. The parity connections and turns at the array's sides, alternately right and left, form one path through all parity gadgets. Terminals $0$ fix the sum pin $(7, -11)$ of row $0$, the carry input $B$ and parity input $C$ of column $0$, both carry outputs $E, F$ of column $B - 1$, the adder input $A$ and parity input $D$ of cells with $a_(i,j) = 0$, and the start of the parity path. Terminals fix $D$ of row $n - 1$ to $1 - T_j$ and the end $p$ of the parity path to $e = d mod 2$, where $d$ is the sum of all other bounds. The target is the King's subgraph on all non-deleted sites, and $K = (d + e) / 2$. Item $i$ is read at $r_i = (-10, 28 i - 3)$.
+
+  _Construction ($n <= 2$)._ For $n = 0$ the target is empty and $K = [T > 0]$. Otherwise append $a_1 = 0$ if $n = 1$ and let $W = 6(B + 1) + 1$. The upper cycle has sites $(x, -2)$ and $(x, 0)$ for $1 <= x <= W$ and $(0, -1)$, $(W + 1, -1)$; the lower cycle is its mirror image at $y = 5, 3, 4$. In column $x = 2 + 6 j + r$ with $0 <= j <= B$ and $r in {0, 1, 3, 4}$, let $pi = x mod 2$; the upper site $(x, 0)$ moves to $(x, 1)$ if bit $j$ of $pi a_0$ equals $[r >= 3]$, and the lower site $(x, 3)$ moves to $(x, 2)$ if bit $j$ of $(T - pi a_1) mod 2^(B+1)$ differs from $[r >= 3]$. Then $K = 2W + 2$ and item $i$ is read at $r_i = (1, 3 i)$.
+
+  _Correctness ($n >= 3$)._ Every site receives exactly two points from the pieces, and every King's edge between two sites lies inside one piece; both hold by the cell structure, since cells touch only neighboring cells and the data-dependent tap region lies inside its cell, and they are checked on every $2 times 2$ window of cell types. Hence for an independent set $S$, $2|S|$ equals the total score of $S$ on the pieces, which is at most $2K$; so $alpha <= K$, and $|S| = K$ forces every piece to its bound. ($arrow.l.double$) If $|S| = K$, every selection loop alternates, so $x_i = 1 - [r_i in S]$ is well defined and the adder input of cell $(i, j)$ equals $a_(i,j) x_i$. With $c_(i,j)$ the occupation of the carry input pin $B$ of cell $(i, j)$ and $s_(i,j)$ one minus that of its pin $D$, the adder relation reads $s_(i-1,j) + a_(i,j) x_i + c_(i,j) = s_(i,j) + 2 c_(i,j+1)$, with $s_(-1,j) = 0$, $c_(i,0) = c_(i,B) = 0$ and $s_(n-1,j) = T_j$ by the terminals. Weighting row $i$ by $2^j$ cancels the carries, so each row adds $a_i x_i$, and $sum_i a_i x_i = T$. ($arrow.r.double$) Given a solution, the prefix sums stay below $2^B$, so ripple-carry addition assigns every sum and carry with all final carries $0$. Assign the pins accordingly and propagate the parity path from its first pin; every piece except the last terminal then has an independent set at its bound with these pins. Their union $S'$ satisfies $2|S'| - [p in S'] = d$, because $p$ alone receives one point from these pieces, so $[p in S'] = e$ and the last terminal holds too. The union is independent because every edge lies in a piece, and it has $K$ sites.
+
+  _Correctness ($n <= 2$)._ Each cycle has $W + 1$ independent sites at most, attained only by its two alternating sets, so $alpha <= K$. The only edges between the cycles join moved sites $(x, 1)$ and $(x', 2)$ with $|x - x'| <= 1$, which lie in the same half of one window. The upper cycle in phase $x_0 = [r_0 in S]$ occupies the facing sites of parity $x_0$, governed by $a_0 x_0$; the lower cycle in phase $x_1$ those governed by $T - a_1 x_1$. In the first half of window $j$ both occupied facing sites are moved, hence adjacent, iff bit $j$ of $a_0 x_0$ is $0$ and of $T - a_1 x_1$ is $1$; in the second half iff they are $1$ and $0$. So the phases extend to $K$ sites iff $a_0 x_0 equiv T - a_1 x_1$ modulo $2^(B+1)$, which is equality since $|a_0 x_0 + a_1 x_1 - T| < 2^(B+1)$.
+
+  _Solution extraction._ Require an independent set of size $K$; select item $i$ iff $r_i$ is unoccupied ($n >= 3$) or occupied ($n <= 2$).
+
+  _Size._ For $n >= 3$ the target has exactly $147 n B - 10 B + 4 n + 8 w + L - 1 - h + e$ sites, where $w$ and $h$ count the one bits of the sizes and of $T$ and $L = 40 floor(n / 2) + 38 floor((n - 1) / 2)$: the pieces contribute their non-pin sites plus half their pins ($28$, $19$, $8$, $2$ for the four gadgets, $1$ per wire edge), and deleted terminals remove sites. For $n <= 2$ it has $24 B + 32$ sites. Both are at most $155 n B + 43 n + 24 B + 32$, and a King's subgraph has at most four edges per site.
+]
+
+#let ss_tmis = load-example("SubsetSum", "MaximumIndependentSet", target-variant: (graph: "TriangularSubgraph", weight: "One"))
+#let ss_tmis_sol = ss_tmis.solutions.at(0)
+#reduction-rule("SubsetSum", "MaximumIndependentSet",
+  target-variant: (graph: "TriangularSubgraph", weight: "One"),
+  example: true,
+  example-target-variant: (graph: "TriangularSubgraph", weight: "One"),
+  example-caption: [Sizes $(#fmt-values(ss_tmis.source.instance.sizes))$ and target $T = #ss_tmis.source.instance.target$ on the triangular lattice],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(ss_tmis) + " -o subsetsum.json",
+      "pred path " + problem-spec(ss_tmis.source) + " " + problem-spec(ss_tmis.target) + " --limit 1 -o paths.json",
+      "jq '.paths[0]' paths.json > route.json",
+      "pred reduce subsetsum.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+    )
+    *Example.* With two items the comparator applies. Here $B = 2$, $M = 6$ and $W = 52$, so each cycle has $2 W + M + 4 = 114$ sites and $K = 114$. The target has #ss_tmis.target.instance.graph.positions.len() sites. The witness selects #ss_tmis_sol.target_config.filter(x => x).len() of them and decodes to $(#fmt-values(ss_tmis_sol.source_config))$, selecting the size $2 = T$ #sym.checkmark.
+  ],
+)[
+  The adder layout of the #link(label("thm:SubsetSum-to-MaximumIndependentSet/graph=KingsSubgraph,weight=One"))[King's construction] transfers to the triangular lattice with new gadgets. The unit-weight triangular subgraph has $O(n B)$ sites and a threshold $K$ with $alpha <= K$, and $alpha = K$ exactly when a subset sums to $T$. The copy-line route of @nguyen2023 needs $Theta(n B^2)$ sites and weights $1$ to $3$.
+][
+  _Lattice._ Sites are axial coordinates $(x, y)$ with $y$ downward and neighbors $(x plus.minus 1, y)$, $(x, y plus.minus 1)$ and $plus.minus (x + 1, y - 1)$. They are stored as $("row", "col") = (x + ceil(y \/ 2), y)$, shifted to nonnegative values by an even column shift; both preserve adjacency.
+
+  _Pieces._ Points, bounds, wire edges and terminals are as in the King's construction. The gadgets, drawn in axial coordinates (row $y$, column $x$), are:
+  #align(center, grid(columns: 4, column-gutter: 2em, align: top,
+    raw("..C......\n.oooo....\nAoo.oo...\n.o...ooo.\n.oooo..oE\n.oo.ooo..\nBoo...o..\n..o...o..\n.o....ooF\n.D......."),
+    raw("........\n...ooooB\nAoo..oo.\n.....o..\n.....o..\n....oo..\n..ooooo.\n.C....D."),
+    raw(".......C.\n...oooo..\n..o.ooo..\nAooo.oooB\n..ooo.o..\n..oooo...\n.D......."),
+    raw(".AC\no.B\noD."),
+  ))
+  Their maximum independent sets are exactly those with: full adder ($beta = 29$) $E = 1 - F$ and $A + B + (1 - C) = (1 - D) + 2F$; parity gadget ($beta = 16$) $A + B + C + D$ even; crossing ($beta = 19$) $A = B$ and $C = 1 - D$; tap ($beta = 4$, a six-cycle) $A = B$ and $C = D = 1 - A$. Every other pin pattern scores at most $beta - 1$. The King's crossing uses both diagonals of a unit square, which the triangular lattice lacks; exhaustive search finds no crossing in a $7 times 6$ box.
+
+  _Construction ($n >= 3$)._ Cell $(i, j)$ is translated by $(25 j - 19 i, 38 i)$. It contains a full adder at $(0, 0)$, a parity gadget at $(-10, -16)$, crossings at $(7, -17)$ and $(1, -9)$, a crossing at $(-6, 11)$ unless $i = n - 1$, a crossing at $(-16, -9)$ unless $j = 0$, and a tap at $(-5, -6)$ if $a_(i,j) = 1$. Wire paths connect: $D$ of cell $(i - 1, j)$ to $C$ (11 edges, 3 vertical crossings); $F$ of cell $(i, j - 1)$ to $B$ (18 edges); $E$ of cell $(i, j - 1)$ to the parity input $C$ (8 edges, one vertical crossing, so $C$ carries $F$); tap $D$ to the adder input $A$ (10 edges); tap $C$ to the parity input $D$ (5 edges); the parity output $B$ of cell $(i, j - 1)$ to the parity input $A$ (11 edges, one horizontal crossing). The selection strand enters the first tap from $r_i = (-8, -6)$ of cell $(i, 0)$ by 5 edges, links consecutive taps by 10 edges and two horizontal crossings (a 10-edge path replaces a missing tap), and closes through a return strand. The parity path turns between rows alternately at the right and the left end. Terminals $0$ fix the top pin $(14, -17)$ of row $0$, the carry input $B$ and parity input $C$ of column $0$, the carry output $F$ of column $B - 1$, the adder input $A$ and parity input $D$ of cells with $a_(i,j) = 0$, and the start of the parity path; terminals $1$ fix the carry output $E$ of column $B - 1$. Terminals fix $D$ of row $n - 1$ to $1 - T_j$ and the end $p$ of the parity path to $e = d mod 2$, where $d$ is the sum of the bounds of all other pieces, and $K = (d + e) \/ 2$.
+
+  _Construction ($n <= 2$)._ For $n = 0$ the target is empty and $K = [T > 0]$. Otherwise append $a_1 = 0$ if $n = 1$ and let $M = 2(B + 1)$ and $W = 8 M + 4$. The upper cycle has a facing run on $y = 0$ from $x = 0$ to $W$, a return run on $y = -2$ from $x = 1$ to $W + 1$, and the sites $(W + 1, -1)$, $(0, -1)$. In slot $s < M$ the facing run replaces $(e_s + 1, 0)$ by $(e_s, 1), (e_s + 1, 1)$ with $e_s = 8 s + 2 + u_s$. The lower cycle is built the same way with $e_s = 8 s + 1 + v_s$ and mapped by $(x, y) arrow.bar (x + y, 3 - y)$. Let the disagreeing pairs of bit $floor(s \/ 2)$ be the $(x', y')$ with bit $floor(s \/ 2)$ of $x' a_0$ and of $(T - y' a_1) mod 2^(B+1)$ different. Then $(u_s, v_s) = (4, 1)$ if there are none, $(4, 4)$ if all four disagree, and otherwise, for the pair $(x', y')$ of index $s mod 2$ in lexicographic order, $u_s = 4 + (y' xor 1 xor (s mod 2))$ and $v_s = u_s - 2$ if $x' = y'$, else $u_s + 1$. Then $K$ is half the number of sites, and $r_0 = (1, 0)$, $r_1 = (1, 3)$.
+
+  _Correctness._ For $n >= 3$ the argument of the King's construction applies: every site receives two points, every lattice edge lies in a piece, the cells touch only neighboring cells and the tap region stays inside its cell, so $alpha <= K$ and $|S| = K$ forces every piece to its bound. The wires then give the adder relation with $x_i = [r_i in S]$, since $r_i$ reaches the tap by an odd path and the tap output reaches the adder by an even one. For $n <= 2$ each cycle is chordless and even, so $alpha <= K$ with equality only for alternating cycles. With two disagreeing pairs a slot adds a single edge between the bumps, which joins exactly its listed pair, since at a bump abscissa $z$ the occupied upper and lower sites have index parities $z + 1 + s$ and $z + s$; with four, each slot excludes three pairs and the surviving pair differs between the two slots of a bit. Hence the phases extend to $K$ sites iff $a_0 x_0 equiv T - a_1 x_1$ modulo $2^(B+1)$, which is equality since $|a_0 x_0 + a_1 x_1 - T| < 2^(B+1)$.
+
+  _Solution extraction._ Require an independent set of size $K$; select item $i$ iff $r_i$ is occupied.
+
+  _Size._ For $n >= 3$ the target has exactly $222 n B - 22 B + 41 n + 20 w + r - 51 - h + e$ sites with $r = n (B mod 2)$ and $e = (r + w + h) mod 2$, about $1.5$ times the King's layout per cell, mostly from the crossing; for $n <= 2$ it has $68 B + 92$. Both are at most $242 n B + 42 n + 68 B + 92$, and a triangular subgraph has at most three edges per site.
+]
+
+#let sq_mis = load-example("SquareTiling", "DecisionMaximumIndependentSet")
+#let sq_mis_sol = sq_mis.solutions.at(0)
+#reduction-rule("SquareTiling", "DecisionMaximumIndependentSet",
+  example: true,
+  example-caption: [$#sq_mis.source.instance.grid_size times #sq_mis.source.instance.grid_size$ board and $t = #sq_mis.source.instance.tiles.len()$ tile types],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(sq_mis) + " -o squaretiling.json",
+      "pred reduce squaretiling.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+      "pred evaluate squaretiling.json --config " + cli-config(sq_mis_sol.source_config),
+    )
+
+    *Step 1 -- Graph.* Each of the #calc.pow(sq_mis.source.instance.grid_size, 2) cells has #sq_mis.source.instance.tiles.len() tile types, giving #graph-num-vertices(sq_mis.target.instance.inner) vertices and #graph-num-edges(sq_mis.target.instance.inner) edges. Either tile matches only the other one on every side.
+
+    *Step 2 -- Verify the witness.* The target witness selects #sq_mis_sol.target_config.filter(x => x).len() vertices, one per cell, and decodes to the tile indices $(#fmt-values(sq_mis_sol.source_config))$ in row-major order, a checkerboard #sym.checkmark.
+  ],
+)[
+  Each board cell becomes a clique with one vertex per tile type, and vertices of neighboring cells are adjacent when their touching colors differ. A tiling of an $L times L$ board is an independent set meeting all $L^2$ cliques. The output is polynomial in the side length $L$, not in its bit length.
+][
+  _Construction._ Order the cells row by row, and create a clique with one vertex per tile type for each cell. For horizontal neighbors, join a left tile to a right tile when the right color of the first differs from the left color of the second. For vertical neighbors, join an upper tile to a lower tile when the bottom color of the first differs from the top color of the second. The bound is $L^2$. Tiles may be reused and are not rotated.
+
+  _Correctness._ ($arrow.r.double$) A valid tiling chooses one tile per cell, and all touching colors agree, so its $L^2$ vertices are independent. ($arrow.l.double$) An independent set of size $L^2$ contains exactly one vertex of each cell. It places one tile in every cell, and the absence of edges means that all touching colors agree.
+
+  _Solution extraction._ Require an independent set of size $L^2$ and return the chosen tile index of each cell in row-major order.
+
+  _Size._ With $t$ tile types there are exactly $t L^2$ vertices. The cliques have $L^2 t(t-1) \/ 2$ edges and the $2L(L-1)$ pairs of neighboring cells at most $t^2$ each, so there are at most $5 t^2 L^2 \/ 2$ edges.
+
+  _Numbering._ The library numbers the vertices cell by cell in this order. Call a vertex live from its own step until the step of its last neighbor. While cell $(r, c)$ is processed, a live vertex lies in cells $(r, 0), dots, (r, c)$ or $(r-1, c), dots, (r-1, L-1)$, since every other earlier cell has had all neighbors processed. These are at most $L + 1$ cells, so at most $t(L + 1)$ vertices are live. Passed to the #link(<thm:MaximumIndependentSet-to-KingsSubgraph>)[King's subgraph mapping], this order gives at most $(4 t (L + 1) + 6)(4 t L^2 + 2)$ grid sites. The registered rule chooses its own order, so this bound is not registered.
+]
+
+#reduction-rule("Planar3Satisfiability", "KSatisfiability")[
+  Planar 3-SAT restricts the variable--clause incidence graph of a 3-CNF formula to be planar. Forgetting this restriction leaves an ordinary 3-SAT instance.
+][
+  _Construction._ Variables and clauses are unchanged. Each of the $m$ clauses has exactly three literals, so the target has $3m$ literal occurrences.
+
+  _Correctness._ Both problems ask for an assignment satisfying the same clauses. ($arrow.r.double$) An assignment satisfying the source satisfies the target. ($arrow.l.double$) An assignment satisfying the target satisfies the source, whose planarity does not constrain assignments.
+
+  _Solution extraction._ Identity.
+]
+
+#let sp_mis = load-example("Maximum2x2SquarePacking", "MaximumIndependentSet")
+#reduction-rule("Maximum2x2SquarePacking", "MaximumIndependentSet",
+  example: true,
+  example-caption: [The $3 times 5$ bitmap of the model example],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(sp_mis) + " -o packing.json",
+      "pred path " + problem-spec(sp_mis.source) + " " + problem-spec(sp_mis.target) + " --limit 1 -o paths.json",
+      "jq '.paths[0]' paths.json > route.json",
+      "pred reduce packing.json --via route.json -o bundle.json",
+      "pred solve bundle.json",
+    )
+    *Example.* The six legal squares become the sites #sp_mis.target.instance.graph.positions.map(p => $(#p.at(0), #p.at(1))$).join(", "). The independent set $(#fmt-values(sp_mis.solutions.at(0).target_config))$ selects sites $(0, 0)$ and $(1, 2)$, the packing $(#fmt-values(sp_mis.solutions.at(0).source_config))$ over all eight positions.
+  ],
+)[
+  Each legal square becomes one King's site at its top-left cell. Packings and independent sets correspond one to one and have equal size, with no gadgets and no offset.
+][
+  _Construction._ Let $L$ be the set of positions $(r, c)$ whose four cells are available. The target is the King's subgraph with one unit-weight site at each $(r, c) in L$.
+
+  _Correctness._ Squares at $(r, c)$ and $(r', c')$ share a cell iff $|r - r'| <= 1$ and $|c - c'| <= 1$, since each covers two consecutive rows and two consecutive columns. That is exactly King's adjacency of the two sites. ($arrow.r.double$) A packing of $k$ squares uses only positions in $L$, pairwise nonadjacent, so its sites form an independent set of size $k$. ($arrow.l.double$) An independent set of $k$ sites gives $k$ legal squares that pairwise share no cell. The optima are therefore equal.
+
+  _Solution extraction._ Require an independent set, then select the positions of its sites; all other positions stay unselected.
+
+  _Size._ There are $|L|$ sites, at most $(H - 1)(W - 1)$. Every site has at most eight neighbors, so there are at most $4|L|$ edges.
 ]
 
 #let sat_kc = load-example("Satisfiability", "KColoring")
@@ -17281,7 +17586,7 @@ The following reductions to Integer Linear Programming are straightforward formu
 ][
   _Construction (Copy-Line Method)._ Given $G = (V, E)$ with $n = |V|$:
 
-  1. _Vertex ordering:_ Compute a path decomposition of $G$ to obtain vertex order $(v_1, dots, v_n)$. The pathwidth determines the grid height.
+  1. _Vertex ordering:_ Take any order $(v_1, dots, v_n)$ of the vertices. The construction is correct for every order; the order affects only the grid size. The registered rule computes a path decomposition of $G$ to obtain one, and the library also accepts an order from the caller.
 
   2. _Copy lines:_ For each vertex $v_i$, create an L-shaped "copy line" on the grid:
   $ "CopyLine"(v_i) = {(r, c_i) : r in [r_"start", r_"stop"]} union {(r_i, c) : c in [c_i, c_"stop"]} $
@@ -17294,7 +17599,13 @@ The following reductions to Integer Linear Programming are straightforward formu
 
   _Correctness._ ($arrow.r.double$) An IS $S$ in $G$ maps to a grid IS by activating copy lines for vertices in $S$ (selecting alternating grid nodes) and deactivating lines for vertices not in $S$. At each crossing gadget between adjacent vertices $v_i, v_j in S$, at most one line is active, but since $v_i$ and $v_j$ are not both in $S$ (they are independent), no conflict arises. ($arrow.l.double$) A grid MIS determines which copy lines are active (majority of nodes selected). Active lines correspond to an IS in $G$: if two adjacent vertices $v_i, v_j$ were both active, their crossing gadget would prevent both from contributing fully, contradicting optimality.
 
-  _Solution extraction._ For each copy line, check if the majority of its vertices are in the grid MIS. Map back: $v_i in S$ iff copy line $i$ is active.
+  _Solution extraction._ For each copy line, check if the majority of its vertices are in the grid MIS. Map back: $v_i in S$ iff copy line $i$ is active. A grid optimum $z$ maps to the source optimum $z - Delta$. The empty graph maps to the empty grid with $Delta = 0$.
+
+  _Size._ Let $h$ be the largest number of simultaneously _live_ vertices, where $v_i$ is live from step $i$ until the step of its last neighbor, or only at step $i$ if no neighbor comes later. For $n > 0$,
+  $ |V(G_"grid")| <= min(5 n^2, (4h + 6)(4n + 2)) quad "and" quad |E(G_"grid")| <= min(11 n^2, 4 |V(G_"grid")|). $
+  The mapper reuses the slot of a vertex that is no longer live, so $h$ row slots suffice. Slots are $4$ apart, with $6$ further rows for padding and line ends, giving at most $4h + 6$ rows; the last of the $n$ columns needs no slot to its right, giving $4(n - 1) + 6 = 4n + 2$ columns. Each site has at most eight neighbors, hence $|E| <= 4|V|$.
+
+  For the quadratic bounds, the line of $v_i$ spans at most $i - 1$ vertical and $n - i$ horizontal slots, so all lines together have at most $4n(n-1) + n$ sites and $4n(n-1) + 5(n-1)$ edges. Two crossing lines add at most four further contacts. The only gadget that adds sites replaces a crossing of nonadjacent vertices; it adds $2$ sites and $10$ edges, and there are at most $n(n-1) \/ 2$ of them. The totals are at most $5n^2 - 4n$ sites and $11n(n-1) + 5(n-1) <= 11n^2$ edges. Neither count depends on the order, and these quadratic bounds are the registered ones.
 ]
 
 *Example: Petersen Graph.*#footnote[Generated using `cargo run --example export_petersen_mapping` from the accompanying code repository.] The Petersen graph ($n=10$, MIS$=4$) maps to a $30 times 42$ King's subgraph with 219 nodes and overhead $Delta = 89$. Solving MIS on the grid yields $"MIS"(G_"grid") = 4 + 89 = 93$. The weighted and unweighted KSG mappings share identical grid topology (same node positions and edges); only the vertex weights differ. With triangular lattice encoding @nguyen2023, the same graph maps to a $42 times 60$ grid with 395 nodes and overhead $Delta = 375$, giving $"MIS"(G_"tri") = 4 + 375 = 379$.
@@ -17333,6 +17644,53 @@ The following reductions to Integer Linear Programming are straightforward formu
   caption: [Unit disk mappings of the Petersen graph. Blue: weight 1, red: weight 2, green: weight 3.],
 ) <fig:petersen-mapping>
 
+#let kings-ilp = load-example("MaximumIndependentSet", "ILP",
+  source-variant: (graph: "KingsSubgraph", weight: "i64"),
+  target-variant: (bounds: "general", coefficient: "i64", variable: "bool"),
+)
+#let kings-ilp-sol = kings-ilp.solutions.at(0)
+#reduction-rule("MaximumIndependentSet", "ILP",
+  example: true,
+  example-source-variant: (graph: "KingsSubgraph", weight: "i64"),
+  example-target-variant: (bounds: "general", coefficient: "i64", variable: "bool"),
+  example-caption: [Six weighted King's-graph sites and their $2 times 2$ blocks.],
+  extra: [
+    #pred-commands(
+      "pred create --example " + rule-spec(kings-ilp) + " -o kings.json",
+      "pred solve kings.json",
+      "pred evaluate kings.json --config " + cli-config(kings-ilp-sol.source_config),
+    )
+    *Example.* The sites are #kings-ilp.source.instance.graph.positions.map(p => $(#p.at(0), #p.at(1))$).join(", "),
+    with weights $(#fmt-values(kings-ilp.source.instance.weights))$. The ILP has
+    #kings-ilp.target.instance.variables.len() variables and
+    #kings-ilp.target.instance.constraints.len() block constraints, on the variable sets
+    #kings-ilp.target.instance.constraints.map(c => ${#c.terms.map(t => str(t.at(0))).join(", ")}$).join(", ").
+    The first three join the center site $(1, 1)$ to two sides of the plus shape, and the last
+    also contains the corner site $(2, 2)$. The center is adjacent to every other site, so an
+    independent set is either the center alone, of weight $#kings-ilp.source.instance.weights.at(2)$, or avoids it; without the center the best weight is $#kings-ilp.source.instance.weights.at(1) + #kings-ilp.source.instance.weights.at(5)$, from the sites $(1, 0)$ and $(2, 2)$.
+    The stored optimum is $bold(x) = (#fmt-values(kings-ilp-sol.source_config))$.
+  ],
+)[
+  Applies to King's subgraphs with unit or integer weights. Two sites are adjacent exactly when some $2 times 2$ block of the grid contains both, so an independent set is a set of sites with at most one in each block. This gives one linear constraint per block, instead of one per edge.
+][
+  _Construction._ Let $V$ be the set of vertices, where $v$ has position $(r_v, c_v)$ and weight $w_v$. For integers $a, b$, let $B_(a,b)$ be the set of vertices with $r_v in {a, a+1}$ and $c_v in {b, b+1}$. Discard blocks with fewer than two vertices, and blocks whose vertices all lie in another kept block; of equal blocks keep one. With $cal(B)$ the remaining blocks, solve
+  $
+    max quad & sum_(v in V) w_v x_v \
+    "subject to" quad & sum_(v in B) x_v <= 1 quad forall B in cal(B) \
+    & x_v in {0, 1} quad forall v in V.
+  $
+
+  _Correctness._ Vertices $u != v$ are adjacent iff $|r_u - r_v| <= 1$ and $|c_u - c_v| <= 1$, that is, iff both lie in $B_(a,b)$ for $a = min(r_u, r_v)$ and $b = min(c_u, c_v)$. Every discarded block with two vertices is contained in a kept one, so this also holds for the blocks in $cal(B)$.
+  ($arrow.r.double$) An independent set has at most one vertex in each block, because two vertices of a block are adjacent. Its indicator vector is feasible with objective equal to its weight.
+  ($arrow.l.double$) If $bold(x)$ is feasible and $u, v$ are adjacent, some kept block contains both, so $x_u + x_v <= 1$. The selected vertices are therefore independent, with weight equal to the objective. The two optima agree for all integer weights, including negative ones.
+
+  _Tightness._ A set of pairwise adjacent sites spans at most two rows and two columns, so it lies in one block. The kept blocks are thus the maximal cliques of the graph, and the linear relaxation is at least as tight as the one with a constraint per edge.
+
+  _Solution extraction._ Require a feasible assignment and return ${v : x_v = 1}$.
+
+  _Size._ There are $|V|$ variables. Every vertex lies in four blocks, so the constraints have at most $4|V|$ nonzeros; each has at least two, so there are at most $2|V|$ constraints. All coefficients are $1$.
+]
+
 #reduction-rule("MaximumIndependentSet", "TriangularSubgraph")[
   @nguyen2023 The same copy-line principle as the King's subgraph reduction applies, but on a triangular lattice. The triangular geometry offers a denser packing of neighbors (each node has 6 neighbors vs. 8 in the King's grid), which requires redesigned crossing and simplifier gadgets but preserves the same asymptotic overhead. The resulting graph is a unit disk graph under the triangular metric, suitable for hardware architectures based on triangular lattice connectivity.
 ][
@@ -17343,6 +17701,24 @@ The following reductions to Integer Linear Programming are straightforward formu
   _Solution extraction._ Same as the KSG mapping: determine copy-line activity by majority vote, then map back to the original graph.
 
   _Overhead._ Both vertex and edge counts grow as $O(n^2)$ where $n = |V|$, matching the KSG mapping.
+]
+
+#reduction-rule("MaximumIndependentSet", "TriangularSubgraph",
+  target-variant: (graph: "TriangularSubgraph", weight: "One"),
+)[
+  An unweighted graph $G = (V, E)$ with $n = |V|$ maps to an induced subgraph $T$ of the triangular lattice with unit weights such that $alpha(T) = alpha(G) + Delta$, where $Delta$ depends only on the layout. For $n >= 2$, with $X$ nonadjacent and $E' = |E|$ adjacent pairs, $T$ has $43X + 33E' + 11n - 24$ vertices, $61X + 39E' + 10n - 24$ edges and $Delta = 19X + 16E' + 5n - 12$. The cell geometry follows the crossing-lattice architecture of @nguyen2023 with gadgets from #link("https://github.com/wuxian3/triangular-mis")[`triangular-mis`].
+][
+  _Construction._ Use axial lattice coordinates $(q, r)$ with neighbours $(plus.minus 1, 0)$, $(0, plus.minus 1)$ and $plus.minus (1, -1)$. Number the vertices $0, dots, n - 1$. For every pair $i < j$ place a cell centred at $(14 j, -14 i)$: a 25-site crossing core if $v_i v_j in.not E$, and a 9-site crossing core with conflict if $v_i v_j in E$. Each core has four pins $p_1, dots, p_4$ joined by arms with an even number of edges to ports at distance 6 north, west, south and east of the centre. Line $j$ runs vertically through the cells of column $j$ via $p_1, p_3$; line $i$ runs horizontally through the cells of row $i$ via $p_2, p_4$. For $0 < i < n - 1$ an induced 11-site path turns line $i$ from north to east at $(14 i, -14 i)$. One bridge site joins consecutive segments of a line. A single vertex gives one site; the empty graph gives the empty lattice graph.
+
+  _Logical graph._ Replace each core by two 3-vertex channels $p_1 - a - p_3$ and $p_2 - b - p_4$, plus the edge $p_1 p_4$ in an edge cell. Each line $W_i$ becomes an odd path $P_(2k_i + 1)$, and every edge between two lines joins pins, which lie at even positions. Let $Delta_c = 7$ for a nonedge core and $Delta_c = 1$ for an edge core, and $Delta = sum_i k_i + sum_c Delta_c$.
+
+  _Core certificate._ For a pin set $S$ let $P(S)$ and $L(S)$ be the maximum independent sets of the physical core and of the logical cell with exactly the pins $S$ selected. Exhaustive enumeration gives $P(S) = L(S) + Delta_c$ for $S in {emptyset, {p_1, p_3}, {p_2, p_4}, {p_1, dots, p_4}}$ whenever $L(S)$ is defined, and $P(S) <= max_(S' subset.eq S) L(S') + Delta_c$ for all 16 pin sets. Interior core sites touch nothing outside the core.
+
+  _Correctness._ ($arrow.r.double$) Lift an independent set $I$ of $G$: select the even positions of $W_i$ for $v_i in I$ and the odd positions otherwise. Inside an edge cell both pins $p_1, p_4$ belong to selected lines only if $v_i, v_j in I$, which is excluded, so the lift is independent with $sum_i k_i + |I|$ logical vertices. Each cell has one of the four pin sets above, so replacing every logical cell by a physical core of size $L(S) + Delta_c$ with the same pins gives an independent set of $T$ of size $|I| + Delta$. ($arrow.l.double$) Let $J$ be an independent set of $T$. In each core replace $J$ by a logical cell state of size $|J inter "core"| - Delta_c$ using only pins of $J$; the certificate guarantees one exists, and the exterior stays compatible. The result is a logical independent set of size $|J| - sum_c Delta_c$. A path $P_(2k + 1)$ holds at most $k + 1$ vertices of an independent set, and $k + 1$ only as all even positions. Replacing a line below $k_i$ by its odd positions, which have no edges to other lines, never decreases the size, and the lines at $k_i + 1$ form an independent set of $G$. Hence $alpha(T) <= alpha(G) + Delta$, and with the lift, equality.
+
+  _Solution extraction._ Given a maximum independent set of $T$, perform the core replacement above, choosing the state with fewest pins, and select $v_i$ iff $W_i$ holds $k_i + 1$ vertices. At a maximum every line holds $k_i$ or $k_i + 1$; any other count, or a core with no admissible state, is rejected.
+
+  _Size._ Nonedge and edge cells, arms included, have 41 and 31 sites with 57 and 35 edges, the $n - 2$ turns 11 sites and 10 edges, and the $2(X + E') - 2$ bridges one site and two edges each. No other lattice contacts occur. Summing gives the counts in the statement, and $Delta$ follows from the path lengths. For the path $v_0 v_1 v_2$, $T$ has 118 vertices, $Delta = 54$ and $alpha(T) = 56$; the decoded set is ${v_0, v_2}$.
 ]
 
 *Weighted Extension.* For MWIS, copy lines use weighted vertices (weights 1, 2, or 3). Source weights $< 1$ are added to designated "pin" vertices.

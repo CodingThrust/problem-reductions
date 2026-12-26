@@ -169,6 +169,12 @@ grid_mis_spec!(
     weights
 );
 grid_mis_spec!(
+    MaximumIndependentSetTriangularOneCreateSpec,
+    TriangularSubgraph,
+    One,
+    One
+);
+grid_mis_spec!(
     MaximumIndependentSetTriangularI64CreateSpec,
     TriangularSubgraph,
     i64,
@@ -339,6 +345,10 @@ crate::impl_random_generate!(MaximumIndependentSet<KingsSubgraph, One>, crate::r
     let seed = crate::random::seed_to_u64(spec.seed)?;
     Ok(MaximumIndependentSet::new(KingsSubgraph::new(crate::random::create_random_int_positions(spec.num_vertices, seed)), vec![One; spec.num_vertices]))
 });
+crate::impl_random_generate!(MaximumIndependentSet<TriangularSubgraph, One>, crate::random::IntegerGeometryRandomSpec, |spec| {
+    let seed = crate::random::seed_to_u64(spec.seed)?;
+    Ok(MaximumIndependentSet::new(TriangularSubgraph::new(crate::random::create_random_int_positions(spec.num_vertices, seed)), vec![One; spec.num_vertices]))
+});
 crate::impl_random_generate!(MaximumIndependentSet<TriangularSubgraph, i64>, crate::random::IntegerGeometryRandomSpec, |spec| {
     let seed = crate::random::seed_to_u64(spec.seed)?;
     Ok(MaximumIndependentSet::new(TriangularSubgraph::new(crate::random::create_random_int_positions(spec.num_vertices, seed)), vec![1; spec.num_vertices]))
@@ -358,6 +368,7 @@ crate::declare_variants! {
     MaximumIndependentSet<KingsSubgraph, i64> => "2^sqrt(num_vertices)" create MaximumIndependentSetKingsI64CreateSpec random,
     MaximumIndependentSet<KingsSubgraph, One> => "2^sqrt(num_vertices)" create MaximumIndependentSetKingsOneCreateSpec random,
     MaximumIndependentSet<TriangularSubgraph, i64> => "2^sqrt(num_vertices)" create MaximumIndependentSetTriangularI64CreateSpec random,
+    MaximumIndependentSet<TriangularSubgraph, One> => "2^sqrt(num_vertices)" create MaximumIndependentSetTriangularOneCreateSpec random,
     MaximumIndependentSet<UnitDiskGraph, i64> => "2^sqrt(num_vertices)" create MaximumIndependentSetUnitDiskI64CreateSpec random,
     MaximumIndependentSet<UnitDiskGraph, One> => "2^sqrt(num_vertices)" create MaximumIndependentSetUnitDiskOneCreateSpec random,
     MaximumIndependentSet<SimpleGraph, f64> => "2^num_vertices" create MaximumIndependentSetSimpleF64CreateSpec,
@@ -369,6 +380,7 @@ crate::register_brute_force! {
     MaximumIndependentSet<KingsSubgraph, i64> decode |_, indices: Vec<usize>| crate::config::config_to_bits(&indices),
     MaximumIndependentSet<KingsSubgraph, One> decode |_, indices: Vec<usize>| crate::config::config_to_bits(&indices),
     MaximumIndependentSet<TriangularSubgraph, i64> decode |_, indices: Vec<usize>| crate::config::config_to_bits(&indices),
+    MaximumIndependentSet<TriangularSubgraph, One> decode |_, indices: Vec<usize>| crate::config::config_to_bits(&indices),
     MaximumIndependentSet<UnitDiskGraph, i64> decode |_, indices: Vec<usize>| crate::config::config_to_bits(&indices),
     MaximumIndependentSet<UnitDiskGraph, One> decode |_, indices: Vec<usize>| crate::config::config_to_bits(&indices),
     MaximumIndependentSet<SimpleGraph, f64> decode |_, indices: Vec<usize>| crate::config::config_to_bits(&indices),

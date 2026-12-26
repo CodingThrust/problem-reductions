@@ -1,7 +1,9 @@
 //! Reduction rules between NP-hard problems.
 
 pub(crate) mod decisionilp_sat;
+pub(crate) mod decisionqubo_decisionilp;
 
+pub(crate) mod adder_layout;
 pub mod analysis;
 pub mod registry;
 mod weight_casts;
@@ -70,6 +72,7 @@ pub(crate) mod kclique_subgraphisomorphism;
 pub(crate) mod kcoloring_bicliquecover;
 mod kcoloring_casts;
 pub(crate) mod kcoloring_clustering;
+pub(crate) mod kcoloring_maximumindependentset;
 pub(crate) mod kcoloring_partitionintocliques;
 pub(crate) mod kcoloring_twodimensionalconsecutivesets;
 mod knapsack_qubo;
@@ -97,11 +100,14 @@ mod maxcut_casts;
 pub(crate) mod maxcut_minimumcutintoboundedsets;
 pub(crate) mod maxcut_minimummatrixcover;
 pub(crate) mod maximum2satisfiability_maxcut;
+pub(crate) mod maximum2satisfiability_maximumindependentset;
+pub(crate) mod maximum2x2squarepacking_maximumindependentset;
 mod maximumclique_casts;
 pub(crate) mod maximumclique_maximumindependentset;
 mod maximumcokplex_casts;
 mod maximumedgeweightedkclique_casts;
 mod maximumindependentset_casts;
+mod maximumindependentset_crossinglattice;
 mod maximumindependentset_gridgraph;
 pub(crate) mod maximumindependentset_maximumclique;
 pub(crate) mod maximumindependentset_maximumsetpacking;
@@ -152,6 +158,7 @@ pub(crate) mod partition_subsetsum;
 pub(crate) mod partition_sumofsquarespartition;
 pub(crate) mod partitionintocliques_minimumcoveringbycliques;
 pub(crate) mod partitionintopathsoflength2_boundedcomponentspanningforest;
+pub(crate) mod planar3satisfiability_ksatisfiability;
 mod prizecollectingsteinerforest_casts;
 pub(crate) mod prizecollectingsteinerforest_steinertree;
 mod qubo_casts;
@@ -171,10 +178,14 @@ pub(crate) mod setsplitting_naesatisfiability;
 mod spinglass_casts;
 pub(crate) mod spinglass_maxcut;
 pub(crate) mod spinglass_qubo;
+pub(crate) mod squaretiling_maximumindependentset;
 mod steinertree_casts;
 pub(crate) mod subsetsum_closestvectorproblem;
 pub(crate) mod subsetsum_integerexpressionmembership;
+pub(crate) mod subsetsum_kings_maximumindependentset;
+pub(crate) mod subsetsum_maximumindependentset;
 pub(crate) mod subsetsum_partition;
+pub(crate) mod subsetsum_triangular_maximumindependentset;
 #[cfg(test)]
 pub(crate) mod test_helpers;
 
@@ -229,6 +240,7 @@ pub(crate) mod integralflowwithmultipliers_ilp;
 pub(crate) mod isomorphicspanningtree_ilp;
 pub(crate) mod kclique_ilp;
 pub(crate) mod kernel_ilp;
+pub(crate) mod kings_maximumindependentset_ilp;
 pub(crate) mod knapsack_ilp;
 pub(crate) mod lengthboundeddisjointpaths_ilp;
 pub(crate) mod longestcircuit_ilp;
@@ -327,6 +339,7 @@ pub use graph::{
     PathParameterError, ReductionChain, ReductionEdgeInfo, ReductionGraph, ReductionMode,
     ReductionPath, ReductionStep, TraversalFlow,
 };
+pub use maximumindependentset_gridgraph::ReductionISSimpleOneToGridOne;
 pub use traits::{
     AggregateReductionResult, ExtractionError, ExtractionResult, ReduceTo, ReduceToAggregate,
     ReductionError, ReductionResult, VariantReductionResult,
@@ -406,6 +419,7 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     specs.extend(kclique_subgraphisomorphism::canonical_rule_example_specs());
     specs.extend(kcoloring_bicliquecover::canonical_rule_example_specs());
     specs.extend(kcoloring_clustering::canonical_rule_example_specs());
+    specs.extend(kcoloring_maximumindependentset::canonical_rule_example_specs());
     specs.extend(kcoloring_partitionintocliques::canonical_rule_example_specs());
     specs.extend(kcoloring_twodimensionalconsecutivesets::canonical_rule_example_specs());
     specs.extend(knapsack_qubo::canonical_rule_example_specs());
@@ -429,6 +443,7 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     specs.extend(ksatisfiability_subsetsum::canonical_rule_example_specs());
     specs.extend(ksatisfiability_timetabledesign::canonical_rule_example_specs());
     specs.extend(maximum2satisfiability_maxcut::canonical_rule_example_specs());
+    specs.extend(maximum2satisfiability_maximumindependentset::canonical_rule_example_specs());
     specs.extend(maximumclique_maximumindependentset::canonical_rule_example_specs());
     specs.extend(decisionmaximumindependentset_integralflowbundles::canonical_rule_example_specs());
     specs.extend(maximumindependentset_maximumclique::canonical_rule_example_specs());
@@ -455,6 +470,7 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     specs.extend(partition_multiprocessorscheduling::canonical_rule_example_specs());
     specs.extend(partitionintocliques_minimumcoveringbycliques::canonical_rule_example_specs());
     specs.extend(partition_subsetsum::canonical_rule_example_specs());
+    specs.extend(planar3satisfiability_ksatisfiability::canonical_rule_example_specs());
     specs.extend(partition_sumofsquarespartition::canonical_rule_example_specs());
     specs.extend(rootedtreearrangement_rootedtreestorageassignment::canonical_rule_example_specs());
     specs.extend(naesatisfiability_maxcut::canonical_rule_example_specs());
@@ -509,8 +525,13 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     specs.extend(satisfiability_nontautology::canonical_rule_example_specs());
     specs.extend(spinglass_maxcut::canonical_rule_example_specs());
     specs.extend(spinglass_qubo::canonical_rule_example_specs());
+    specs.extend(maximum2x2squarepacking_maximumindependentset::canonical_rule_example_specs());
+    specs.extend(squaretiling_maximumindependentset::canonical_rule_example_specs());
     specs.extend(subsetsum_closestvectorproblem::canonical_rule_example_specs());
     specs.extend(subsetsum_integerexpressionmembership::canonical_rule_example_specs());
+    specs.extend(subsetsum_kings_maximumindependentset::canonical_rule_example_specs());
+    specs.extend(subsetsum_triangular_maximumindependentset::canonical_rule_example_specs());
+    specs.extend(subsetsum_maximumindependentset::canonical_rule_example_specs());
     specs.extend(subsetsum_partition::canonical_rule_example_specs());
     specs.extend(travelingsalesman_qubo::canonical_rule_example_specs());
     specs.extend(
@@ -521,6 +542,7 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
     );
     specs.extend(crate::models::algebraic::qubo::decision_canonical_rule_example_specs());
     specs.extend(decisionilp_sat::canonical_rule_example_specs());
+    specs.extend(decisionqubo_decisionilp::canonical_rule_example_specs());
     specs.extend(
         crate::models::formula::maximum_2_satisfiability::decision_canonical_rule_example_specs(),
     );
@@ -603,6 +625,7 @@ pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::Ru
         specs.extend(maximumcontactmapoverlap_ilp::canonical_rule_example_specs());
         specs.extend(maximumdomaticnumber_ilp::canonical_rule_example_specs());
         specs.extend(maximumedgeweightedkclique_ilp::canonical_rule_example_specs());
+        specs.extend(kings_maximumindependentset_ilp::canonical_rule_example_specs());
         specs.extend(maximumleafspanningtree_ilp::canonical_rule_example_specs());
         specs.extend(maximummatching_ilp::canonical_rule_example_specs());
         specs.extend(maximumsetpacking_ilp::canonical_rule_example_specs());

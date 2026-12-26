@@ -266,3 +266,26 @@ fn test_mis_paper_example() {
     let best = solver.solve(&problem).unwrap().unwrap();
     assert_eq!(problem.evaluate(&best).unwrap().unwrap(), 4);
 }
+
+#[test]
+fn test_unweighted_triangular_lattice() {
+    use crate::rules::{ReduceTo, ReductionResult};
+    use crate::topology::TriangularSubgraph;
+    use crate::types::{Max, One};
+
+    // A triangle of lattice neighbours and one isolated site.
+    let graph = TriangularSubgraph::new(vec![(0, 0), (1, 0), (1, 1), (5, 5)]);
+    let problem = MaximumIndependentSet::new(graph, vec![One; 4]);
+    assert_eq!(problem.num_edges(), 3);
+    assert_eq!(
+        MaximumIndependentSet::<TriangularSubgraph, One>::variant(),
+        vec![("graph", "TriangularSubgraph"), ("weight", "One")]
+    );
+    let best = BruteForce::new().solve(&problem).unwrap().unwrap();
+    assert_eq!(problem.evaluate(&best).unwrap(), Max(Some(2)));
+
+    let weighted =
+        ReduceTo::<MaximumIndependentSet<TriangularSubgraph, i64>>::reduce_to(&problem).unwrap();
+    assert_eq!(weighted.target_problem().weights(), &[1, 1, 1, 1]);
+    assert_eq!(weighted.extract_solution(&best).unwrap(), best);
+}

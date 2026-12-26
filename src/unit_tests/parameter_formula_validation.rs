@@ -329,7 +329,12 @@ fn simple_graph_create_contracts_propagate_edge_validation() {
         let instance = sources
             .iter()
             .find(|((name, variant), _)| name == entry.name && variant == &entry.variant_map())
-            .or_else(|| sources.iter().find(|((name, _), _)| name == entry.name))
+            .or_else(|| {
+                let graph = entry.variant_map().remove("graph");
+                sources.iter().find(|((name, variant), _)| {
+                    name == entry.name && variant.get("graph") == graph.as_ref()
+                })
+            })
             .unwrap()
             .1
             .first()

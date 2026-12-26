@@ -61,6 +61,7 @@
 //! - [`SequencingWithinIntervals`]: Schedule tasks within time windows
 //! - [`ShortestCommonSupersequence`]: Find a common supersequence of bounded length
 //! - [`ShortestCommonSuperstring`]: Find a shortest string containing each input as a contiguous substring
+//! - [`Maximum2x2SquarePacking`]: Place the most disjoint 2x2 squares on a bitmap
 //! - [`SquareTiling`]: Place colored square tiles on an N x N grid with matching edge colors
 //! - [`TimetableDesign`]: Schedule craftsmen on tasks across work periods
 //! - [`StringToStringCorrection`]: String-to-String Correction (derive target via deletions and swaps)
@@ -137,6 +138,7 @@ mod job_shop_scheduling;
 mod knapsack;
 mod kth_largest_m_tuple;
 mod longest_common_subsequence;
+pub(crate) mod maximum_2x2_square_packing;
 pub(crate) mod maximum_likelihood_ranking;
 mod minimum_axiom_set;
 mod minimum_code_generation_one_register;
@@ -215,6 +217,7 @@ pub use knapsack::Knapsack;
 pub use kth_largest_m_tuple::KthLargestMTuple;
 pub use longest_common_subsequence::LongestCommonSubsequence;
 pub(crate) use longest_common_subsequence::is_subsequence;
+pub use maximum_2x2_square_packing::Maximum2x2SquarePacking;
 pub use maximum_likelihood_ranking::MaximumLikelihoodRanking;
 pub use minimum_axiom_set::MinimumAxiomSet;
 pub use minimum_code_generation_one_register::MinimumCodeGenerationOneRegister;
@@ -341,6 +344,7 @@ pub(crate) fn canonical_model_example_specs() -> Vec<crate::example_db::specs::M
     specs.extend(minimum_fault_detection_test_set::canonical_model_example_specs());
     specs.extend(minimum_axiom_set::canonical_model_example_specs());
     specs.extend(optimum_communication_spanning_tree::canonical_model_example_specs());
+    specs.extend(maximum_2x2_square_packing::canonical_model_example_specs());
     specs.extend(square_tiling::canonical_model_example_specs());
     specs
 }

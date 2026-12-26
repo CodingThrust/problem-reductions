@@ -122,6 +122,14 @@ impl_variant_reduction!(
 
 impl_variant_reduction!(
     MaximumIndependentSet,
+    <TriangularSubgraph, One> => <TriangularSubgraph, i64>,
+    fields: [num_vertices, num_edges],
+    |src| MaximumIndependentSet::new(
+        src.graph().clone(), vec![1_i64; src.num_vertices()])
+);
+
+impl_variant_reduction!(
+    MaximumIndependentSet,
     <UnitDiskGraph, One> => <UnitDiskGraph, i64>,
     fields: [num_vertices, num_edges],
     |src| MaximumIndependentSet::new(
@@ -168,6 +176,12 @@ crate::register_aggregate_reduction!(
     crate::rules::VariantReductionResult<
         MaximumIndependentSet<KingsSubgraph, One>,
         MaximumIndependentSet<KingsSubgraph, i64>,
+    >
+);
+crate::register_aggregate_reduction!(
+    crate::rules::VariantReductionResult<
+        MaximumIndependentSet<TriangularSubgraph, One>,
+        MaximumIndependentSet<TriangularSubgraph, i64>,
     >
 );
 crate::register_aggregate_reduction!(
