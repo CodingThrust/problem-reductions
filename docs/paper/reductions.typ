@@ -19734,7 +19734,7 @@ The following table shows concrete target-variable counts for example instances,
 
 #reduction-rule("ThreeDimensionalMatching", "ThreePartition",
   example: true,
-  example-caption: [$q = #tdm_tp.source.instance.universe_size$, $t = #tdm_tp.source.instance.triples.len()$, target has #tdm_tp.target.instance.sizes.len() numbers],
+  example-caption: [$q = #tdm_tp.source.instance.universe_size$, $m = #tdm_tp.source.instance.triples.len()$, target has #tdm_tp.target.instance.sizes.len() numbers],
   extra: [
     #pred-commands(
       "pred create --example " + rule-spec(tdm_tp) + " -o three-dimensional-matching.json",
@@ -19745,61 +19745,52 @@ The following table shows concrete target-variable counts for example instances,
 
     #{
       let q = tdm_tp.source.instance.universe_size
-      let t = tdm_tp.source.instance.triples.len()
-      let r = 32 * q
-      let r4 = calc.pow(r, 4)
-      let T1 = 40 * r4
-      let a0 = 16 * (10 * r4) + 1
-      let b0 = 16 * (10 * r4) + 2
-      let c0 = 16 * (10 * r4) + 4
-      let d0 = 16 * (10 * r4) + 8
-      let T2 = 16 * T1 + 15
-      let B = 64 * T2 + 4
+      let m = tdm_tp.source.instance.triples.len()
+      let S = 128 * calc.pow(q, 3) + 81
       let target = tdm_tp.target.instance
+      let sizes = target.sizes
+      let config = tdm_tp_sol.target_config
+      let groups = range(calc.div-euclid(sizes.len(), 3)).map(g => range(sizes.len()).filter(t => config.at(t) == g).map(t => sizes.at(t)))
+      let row(l) = sizes.slice(9 * l, 9 * l + 9)
 
       [
-        *Step 1 -- Source instance.* The canonical source has $q = #q$ and a single triple $M = {(0, 0, 0)}$, so the witness $(#fmt-values(tdm_tp_sol.source_config))$ selects the only available triple and is therefore a perfect 3-dimensional matching #sym.checkmark.
+        *Step 1 -- Source instance.* Triples $e_0 = (0,0,0)$, $e_1 = (0,0,1)$, $e_2 = (1,1,1)$ with $q = #q$. The only perfect matching is ${e_0, e_2}$, i.e. $(#fmt-values(tdm_tp_sol.source_config))$. The first two triples share the pair code $a = 0$.
 
-        *Step 2 -- Encode the ABCD and tagged 4-partition numbers.* Here $r = 32 q = #r$ and $T_1 = 40 r^4 = #T1$. Because every coordinate is 0 and occurs once, the ABCD numbers are all $10 r^4 = #(10 * r4)$. After the mod-16 tags, the 4-partition numbers become $(#a0, #b0, #c0, #d0)$ and sum to $T_2 = 16 T_1 + 15 = #T2$.
+        *Step 2 -- Encode the nine items per triple.* Here $S = 128 q^3 + 81 = #S$ and $B = 3 S = #target.bound$. First occurrences flag $U$ and $V$ in triples 0 and 2 and $W$ in triples 0 and 1. In the order $U, V, W, H, X^0, X^1, Y^0, Y^1, P$ the #sizes.len() numbers, for #calc.div-euclid(sizes.len(), 3) groups, are
+        #align(center, stack(spacing: 0.5em, ..range(m).map(l => [triple #l: $(#fmt-values(row(l)))$])))
 
-        *Step 3 -- Build the 3-partition gadget.* From the 4 tagged numbers the construction creates #target.sizes.len() target numbers: 4 regular numbers, 12 pairing numbers, and 5 fillers. The target bound is $B = 64 T_2 + 4 = #B$, matching the exported instance's bound $#target.bound$. The canonical target witness is $(#fmt-values(tdm_tp_sol.target_config))$: groups 0 and 1 are the non-filler triples, and the remaining 5 groups each contain one filler together with one unused pairing pair.
+        *Step 3 -- Verify the witness.* The canonical target witness forms the groups
+        #align(center, grid(columns: 3, column-gutter: 1.5em, row-gutter: 0.5em, ..groups.map(g => [$(#fmt-values(g))$])))
+        each summing to $B = #target.bound$ #sym.checkmark. The flagged $W$ items $1110$ (triple 0) and $1238$ (triple 1) share groups with $H_0 = 1109$ and $H_2 = 885$, so extraction returns $(#fmt-values(tdm_tp_sol.source_config))$ #sym.checkmark. The two $W$ copies of coordinate 1 are exchanged between rows 1 and 2, so the decoder reads group membership, not row identity.
 
-        *Step 4 -- Verify the witness.* The target configuration partitions all #target.sizes.len() numbers into $#(target.sizes.len() / 3)$ triples summing to $B = #B$ #sym.checkmark. Reversing the gadget recovers the unique tagged 4-set, whose $B$, $C$, and $D$ members are all first occurrences, so the extracted source witness is again $(#fmt-values(tdm_tp_sol.source_config))$ #sym.checkmark.
-
-        *Multiplicity:* The fixture stores one canonical witness. In this $q = 1$ instance there is only one source matching, but the target still admits multiple equivalent 3-partition witnesses because any choice of one pairing gadget to split the unique 4-set yields a valid solution.
+        *Multiplicity:* The fixture stores one canonical witness. Equal-valued connectors, such as the $X$ and $Y$ items of triples 0 and 1, can be exchanged freely, so the target has many equivalent witnesses.
       ]
     }
   ],
 )[
-  This $O(t^2)$ reduction @garey1979 first checks whether every coordinate of $W$, $X$, and $Y$ appears in some triple; uncovered coordinates yield a fixed infeasible 3-Partition instance. Otherwise it composes the classical 3DM $arrow.r$ ABCD-Partition, ABCD-Partition $arrow.r$ 4-Partition, and 4-Partition $arrow.r$ 3-Partition constructions, producing $24 t^2 - 3 t$ integers arranged into $8 t^2 - t$ triples.
+  This $O(q + m)$ reduction @DharEtAl2026MetricPlanarity[Lemma A.1] emits nine integers and three groups per source triple, with bound $B = 384 q^3 + 243$. Small modulo-32 tags replace the paper's positional encoding. An empty universe yields a fixed feasible instance, and an uncovered coordinate yields a fixed infeasible instance.
 ][
-  _Numeric magnitude._ For universe size $q>=1$, the nonconstant gadget has partition bound $42949672960 q^4+964<2^36 q^4$. Since $q<=2^q$, target `max_numeric_magnitude_bits` is at most $4q+36$. The fixed feasible and infeasible outputs also satisfy this bound, including $q=0$.
+  _Construction._ Let the source have universe size $q$ and indexed triples $e_l = (i_l, j_l, k_l)$, $l = 0, dots, m - 1$, repeats allowed. If $q = 0$, return $(1, 1, 1)$ with bound $3$ and recover the empty matching. If some coordinate of $U$, $V$ or $W$ lies in no triple (including $m < q$), return $(6, 6, 6, 6, 7, 9)$ with bound $20$: the 9 would need two numbers summing to 11. Otherwise set $S = 128 q^3 + 81$ and $B = 3 S$. In each part, flag the first occurrence of each coordinate with $s = 1$ and all later ones with $s = 0$; the three flags of a triple are independent. With pair code $a_l = i_l + q j_l$, triple $l$ emits the nine numbers $S + 32 p + tau$ below.
 
-  _Construction._ Let the source instance have universe size $q$ and triples $m_l = (w_(a_l), x_(b_l), y_(c_l))$ for $l = 0, dots, t - 1$. If $q=0$, the empty matching is a solution: return sizes $(1,1,1)$ with bound $3$, and recover the empty matching. Otherwise, if some coordinate of $W union X union Y$ is absent from all triples (including $t=0$), return the fixed infeasible instance $(6,6,6,6,7,9)$ with bound $20$. Including these constant cases, $24t^2-3t+6$ elements and $8t^2-t+2$ groups are upper bounds, not exact counts.
+  #align(center, table(
+    columns: 8,
+    align: center,
+    table.header([], [$U$], [$V$], [$W$], [$H$], [$X^0, X^1$], [$Y^0, Y^1$], [$P$]),
+    [payload $p$], [$i_l$], [$q j_l$], [$q^2 k_l$], [$-a_l - q^2 k_l$], [$-a_l$], [$a_l$], [$0$],
+    [tag $tau$], [$19 + 8 s^U$], [$17 + 8 s^V$], [$21 - 16 s^W$], [$4$], [$-36, -52$], [$-25, -9$], [$61$],
+  ))
 
-  Otherwise set $r = 32 q$ and $T_1 = 40 r^4$. For each triple create
-  $ u_l = 10 r^4 - c_l r^3 - b_l r^2 - a_l r, $
-  one $B$-item $10 r^4 + a_l r$ on the first occurrence of coordinate $a_l$ and $11 r^4 + a_l r$ on later occurrences, one $C$-item $10 r^4 + b_l r^2$ on the first occurrence of $b_l$ and $11 r^4 + b_l r^2$ later, and one $D$-item $10 r^4 + c_l r^3$ on the first occurrence of $c_l$ and $8 r^4 + c_l r^3$ later. This is the ABCD-Partition instance.
+  _Size window and total._ Every payload has $|p| <= q^3 - 1$ and every tag lies in $[-52, 61]$, so each number lies in $[96 q^3 + 61, 160 q^3 + 110] subset (B\/4, B\/2)$. Every group therefore has exactly three numbers. Per triple, payloads cancel ($i + q j - a = 0$) and the unflagged tags cancel. Each coordinate is flagged once per part, adding $q(8 + 8 - 16) = 0$. The total is $9 m S = 3 m B$.
 
-  Tag the four classes modulo 16:
-  $ a'_i = 16 a_i + 1, b'_i = 16 b_i + 2, c'_i = 16 c_i + 4, d'_i = 16 d_i + 8 $
-  with target $T_2 = 16 T_1 + 15$. Enumerate the resulting $4 t$ tagged numbers as $a_0, dots, a_(4 t - 1)$.
+  _Admissible groups._ A group sums to $3 S + 32 sum p + sum tau$, so $sum tau equiv 0 mod 32$. Of the 364 multisets of three of the 12 tagged types, only $U^s V^s X^s$, $W^s H Y^s$ and $X^s Y^s P$ ($s in {0, 1}$) qualify, and each has tag sum exactly $0$. Hence $sum p = 0$. Base-$q$ digits then force a $U V X$ group to have $a = i + q j$, a $W H Y$ group to share the pair code of $H$ and its $W$ coordinate, and an $X Y P$ group to have equal pair codes.
 
-  For every tagged number create one regular element $w_i = 4(5 T_2 + a_i) + 1$. For every unordered pair $i < j$, create pairing elements
-  $ u_(i j) = 4(6 T_2 - a_i - a_j) + 2 $
-  and
-  $ u'_(i j) = 4(5 T_2 + a_i + a_j) + 2. $
-  Finally add $8 t^2 - 3 t$ filler elements of size $20 T_2$ and set the 3-Partition bound to $B = 64 T_2 + 4$.
+  ($arrow.r.double$) Given a perfect matching $M$, set $s_l = 1$ for $l in M$ and $0$ otherwise. Each coordinate has one flagged copy, for its matched triple, and $deg - 1$ unflagged copies, one for each unmatched triple containing it. Values depend only on coordinate and flag, so these copies can be assigned freely. Triple $l$ forms $(U, V, X^(s_l)_l)$, $(W, H_l, Y^(s_l)_l)$ and $(X^(1 - s_l)_l, Y^(1 - s_l)_l, P_l)$, each summing to $B$.
 
-  _Correctness._ The fixed preprocessing case is immediate: an uncovered coordinate makes the 3DM instance infeasible, and $(6, 6, 6, 6, 7, 9; 20)$ is a valid infeasible 3-Partition instance.
+  ($arrow.l.double$) Take a feasible split. For each pair code $a$ and flag $s$, the triples with code $a$ supply equally many $X^s$ and $Y^s$ items. The $X^s Y^s P$ groups consume them in pairs, so the $U^s V^s X^s$ and $W^s H Y^s$ groups with code $a$ are equal in number. Let $L$ be the triples whose $H$ shares a group with one of the $q$ flagged $W$ items. Then $|L| = q$, and $L$ covers $W$ exactly once. The $U^1 V^1 X^1$ groups have the same pair codes as $L$, and they use each of the $q$ flagged $U$ and $V$ items once, so $L$ also covers $U$ and $V$ exactly once. $L$ is a perfect matching.
 
-  Assume now that every coordinate appears at least once.
+  _Solution extraction._ Validate the target assignment once. Mark the groups containing flagged $W$ items, and select triple $l$ exactly when its $H$ item lies in a marked group. Equal numbers are interchangeable, so members of one group need not come from one triple.
 
-  ($arrow.r.double$) Given a perfect matching $M'$, form one ABCD group for every source triple. If $m_l in M'$, combine $u_l$ with the unique first-occurrence $B$, $C$, and $D$ items of coordinates $(a_l, b_l, c_l)$; otherwise combine $u_l$ with the corresponding later-occurrence dummy items. Because $r = 32 q$ prevents carries between the $r$, $r^2$, $r^3$, and $r^4$ digits, every such group sums to $T_1$, so the tagged instance has a 4-partition. For each tagged 4-set choose any two members $a_i, a_j$ and let the other two be $a_k, a_l$. Then ${w_i, w_j, u_(i j)}$ and ${w_k, w_l, u'_(i j)}$ both sum to $B$. Every pairing gadget not used this way joins one filler in a triple ${u_(i j), u'_(i j), 20 T_2}$. Hence the produced 3-Partition instance is feasible.
-
-  ($arrow.l.double$) In any feasible target solution every number lies strictly between $B / 4$ and $B / 2$, so the partition really is into triples. Modulo 4, regular numbers are congruent to 1, pairing numbers to 2, and fillers to 0. Therefore every triple is either of type $(1, 1, 2)$ or $(0, 2, 2)$. First normalize the $(0, 2, 2)$ triples as in @garey1979: if a filler shares a triple with pairing elements $p, q$, exchange $q$ with the original mate of $p$. Both have the same size, since every original pair sums to $44 T_2 + 4 = B - 20 T_2$, so both affected triples remain valid. Each exchange fixes a filler triple without disturbing a previously fixed one. After normalization, every remaining original pair occurs in two $(1, 1, 2)$ triples. Their four actual regular elements sum to $2 B - (44 T_2 + 4) = 84 T_2 + 4$, so the corresponding tagged numbers sum to $T_2$. These disjoint four-sets reconstruct a 4-partition. Since $1 + 2 + 4 + 8 equiv 15 mod 16$, every recovered tagged 4-set contains exactly one former $A$-, $B$-, $C$-, and $D$-item. The carry-free base-$r$ encoding then forces each ABCD group to be either a real group (all first occurrences) or a dummy group (all later occurrences). The real groups pick exactly $q$ source triples, one for each coordinate of $W$, $X$, and $Y$, so they form a perfect 3-dimensional matching.
-
-  _Solution extraction._ Normalize filler triples by the equal-size exchanges above, maintaining each element's current group and position. Then pair the remaining triples containing original mates $u_(i j), u'_(i j)$ and collect their four actual regular elements; their indices need not equal the indices used to construct the pairing gadget. The normalization and pairing take linear time in the target element count. Undo the mod-16 tags to obtain one ABCD group, discard every dummy group whose $B$, $C$, and $D$ items are not first occurrences, and read the selected source triple from the surviving $A$-item.
+  _Overhead._ The regular branch has exactly $9 m$ numbers, $3 m$ groups and $B = 384 q^3 + 243$. The registered upper bounds $9 m + 6$ and $3 m + 2$ also cover the fixed outputs. Since $q < 2^q$, $B < 2^(3 q + 10)$ bounds `max_numeric_magnitude_bits`. Construction and extraction take $O(q + m)$ time. $B$ and the total $3 m B$ are checked in signed 64-bit arithmetic before allocation, and overflow is a typed reduction error.
 ]
 
 #let tdm_ilp = load-example("ThreeDimensionalMatching", "ILP")
