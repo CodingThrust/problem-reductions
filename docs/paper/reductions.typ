@@ -15567,7 +15567,7 @@ The following reductions to Integer Linear Programming are straightforward formu
     *Multiplicity:* The fixture stores one canonical witness.
   ],
 )[
-  Each edge must be allowed a color, and two edges at a common vertex may not be allowed the same one. A vertex of degree above three makes the instance infeasible, so only degrees up to three need clauses. For $m$ edges, the target has at most $3m$ variables, $7m$ clauses and $21m$ literal positions.
+  This is the direct encoding of a coloring @walsh2000, applied to edges: each edge must be allowed a color, and two edges at a common vertex may not be allowed the same one. A vertex of degree above three makes the instance infeasible, so only degrees up to three need clauses. For $m$ edges, the target has at most $3m$ variables, $7m$ clauses and $21m$ literal positions.
 ][
   _Construction._ If some vertex has degree at least four, output the clauses $(x or x or x)$ and $(not x or not x or not x)$. Otherwise introduce a variable $x_(i,c)$ for each edge $e_i$ and color $c in {0, 1, 2}$. For each edge add $(x_(i,0) or x_(i,1) or x_(i,2))$. For each vertex, each pair $e_i, e_j$ of its edges and each color $c$ add $(not x_(i,c) or not x_(j,c) or not x_(j,c))$.
 
@@ -15675,7 +15675,7 @@ The following reductions to Integer Linear Programming are straightforward formu
     *Multiplicity:* The fixture stores one canonical witness.
   ],
 )[
-  Vertex variables record which vertices the selected edges match. Then every edge needs a matched endpoint, and an edge with two matched endpoints must be selected. This avoids building the line graph, which can be quadratically larger. For $n$ vertices and $m$ edges, the target has at most $n + 3m$ variables, $n + 10m$ clauses and $n + 23m$ literal occurrences.
+  Vertex variables record which vertices the selected edges match, and the sequential counter of Sinz @sinz2005 allows at most one selected edge per vertex. Then every edge needs a matched endpoint, and an edge with two matched endpoints must be selected. This avoids building the line graph, which can be quadratically larger. For $n$ vertices and $m$ edges, the target has at most $n + 3m$ variables, $n + 10m$ clauses and $n + 23m$ literal occurrences.
 ][
   _Characterization._ Call a vertex matched if an edge of $M$ contains it. $M$ is a solution iff (a) every vertex lies on at most one edge of $M$, (b) every edge has a matched endpoint and (c) every edge with two matched endpoints is in $M$. ($arrow.r.double$) Two edges of $M$ at a vertex would dominate each other as well as themselves, which gives (a). The edge of $M$ that dominates $e$ contains an endpoint of $e$, which gives (b). If both endpoints of $e$ are matched, the edges of $M$ matching them dominate $e$, so they are one edge with the same endpoints as $e$, which is $e$ itself. ($arrow.l.double$) An edge in $M$ is dominated only by itself, by (a). An edge outside $M$ has exactly one matched endpoint, by (b) and (c), and there exactly one edge of $M$, by (a).
 
