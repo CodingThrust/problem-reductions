@@ -24,6 +24,7 @@ pub(crate) mod circuit_sat;
 pub(crate) mod circuit_spinglass;
 mod closestvectorproblem_qubo;
 pub(crate) mod coloring_qubo;
+pub(crate) mod conflict_graph;
 pub(crate) mod cyclicordering_ilp;
 pub(crate) mod decisionmaximumindependentset_integralflowbundles;
 pub(crate) mod decisionminimumdominatingset_minimumsummulticenter;
@@ -39,8 +40,16 @@ pub(crate) mod exactcoverby3sets_staffscheduling;
 pub(crate) mod exactcoverby3sets_subsetproduct;
 pub(crate) mod factoring_circuit;
 mod graph;
+pub(crate) mod kclique_decisionmaximumindependentset;
 pub(crate) mod minimumweightandorgraph_ilp;
+pub(crate) mod monochromatictriangle_decisionmaximumindependentset;
+pub(crate) mod numericalmatchingwithtargetsums_decisionmaximumindependentset;
+pub(crate) mod oneinthreesatisfiability_decisionmaximumindependentset;
+pub(crate) mod partitionintocliques_kcoloring;
+pub(crate) mod partitionintopathsoflength2_decisionmaximumindependentset;
 pub(crate) mod partitionintoperfectmatchings_ilp;
+pub(crate) mod partitionintotriangles_decisionmaximumindependentset;
+pub(crate) mod subgraphisomorphism_decisionmaximumindependentset;
 pub(crate) mod twodimensionalconsecutivesets_ilp;
 pub(crate) use graph::{RecoveryStep, recover_completed_result};
 mod binpacking_casts;
@@ -336,12 +345,31 @@ pub(crate) use traits::{DynReductionResult, validate_target_solution};
 #[cfg(feature = "example-db")]
 pub(crate) fn canonical_rule_example_specs() -> Vec<crate::example_db::specs::RuleExampleSpec> {
     let mut specs = Vec::new();
+    specs.extend(kclique_decisionmaximumindependentset::canonical_rule_example_specs());
+    specs.extend(
+        monochromatictriangle_decisionmaximumindependentset::canonical_rule_example_specs(),
+    );
+    specs.extend(
+        numericalmatchingwithtargetsums_decisionmaximumindependentset::canonical_rule_example_specs(
+        ),
+    );
+    specs.extend(
+        oneinthreesatisfiability_decisionmaximumindependentset::canonical_rule_example_specs(),
+    );
+    specs.extend(partitionintocliques_kcoloring::canonical_rule_example_specs());
+    specs.extend(
+        partitionintopathsoflength2_decisionmaximumindependentset::canonical_rule_example_specs(),
+    );
     specs.extend(partitionintoperfectmatchings_ilp::canonical_rule_example_specs());
     specs.extend(minimumweightandorgraph_ilp::canonical_rule_example_specs());
     specs.extend(boundeddiameterspanningtree_ilp::canonical_rule_example_specs());
     specs.extend(betweenness_ilp::canonical_rule_example_specs());
     specs.extend(minimumcodegenerationunlimitedregisters_ilp::canonical_rule_example_specs());
     specs.extend(cyclicordering_ilp::canonical_rule_example_specs());
+    specs.extend(
+        partitionintotriangles_decisionmaximumindependentset::canonical_rule_example_specs(),
+    );
+    specs.extend(subgraphisomorphism_decisionmaximumindependentset::canonical_rule_example_specs());
     specs.extend(twodimensionalconsecutivesets_ilp::canonical_rule_example_specs());
     specs.extend(bicliquecover_bmf::canonical_rule_example_specs());
     specs.extend(bmf_bicliquecover::canonical_rule_example_specs());

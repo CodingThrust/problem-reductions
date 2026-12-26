@@ -102,7 +102,7 @@ impl ReduceTo<ILP<bool>> for SubgraphIsomorphism {
 
         // Feasibility: no objective
         let target = ILP::new(num_vars, constraints, vec![], ObjectiveSense::Minimize)
-            .map_err(Self::target_construction)?;
+            .map_err(<Self as ReduceTo<ILP<bool>>>::target_construction)?;
 
         Ok(ReductionSubIsoToILP {
             target,
