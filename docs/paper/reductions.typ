@@ -13228,7 +13228,7 @@ These constructions use the checked sparse penalty and extraction contracts abov
 #let si_mis_sol = si_mis.solutions.at(0)
 #reduction-rule("SubgraphIsomorphism", "DecisionMaximumIndependentSet",
   example: true,
-  example-caption: [Path $P_3$ into the 4-cycle],
+  example-caption: [$n_H = #si_mis.source.instance.pattern_graph.num_vertices$, $n_G = #si_mis.source.instance.host_graph.num_vertices$],
   extra: [
     #pred-commands(
       "pred create --example " + rule-spec(si_mis) + " -o subiso.json",
@@ -13258,7 +13258,7 @@ These constructions use the checked sparse penalty and extraction contracts abov
 #let pit_mis_sol = pit_mis.solutions.at(0)
 #reduction-rule("PartitionIntoTriangles", "DecisionMaximumIndependentSet",
   example: true,
-  example-caption: [Three triangles on 6 vertices],
+  example-caption: [$n = #graph-num-vertices(pit_mis.source.instance)$ vertices, $#graph-num-vertices(pit_mis.target.instance)$ triangles],
   extra: [
     #pred-commands(
       "pred create --example " + rule-spec(pit_mis) + " -o pit.json",
@@ -13266,7 +13266,7 @@ These constructions use the checked sparse penalty and extraction contracts abov
       "pred solve bundle.json",
       "pred evaluate pit.json --config " + cli-config(pit_mis_sol.source_config),
     )
-    *Step 1 -- Source.* $G$ has $n = #graph-num-vertices(pit_mis.source.instance)$ vertices and $|E| = #graph-num-edges(pit_mis.source.instance)$ edges; its triangles are ${0, 1, 2}$, ${1, 2, 3}$ and ${3, 4, 5}$.
+    *Step 1 -- Source.* $G$ has $n = #graph-num-vertices(pit_mis.source.instance)$ vertices and $|E| = #graph-num-edges(pit_mis.source.instance)$ edges, with edge list #pit_mis.source.instance.graph.edges.map(e => "(" + e.map(str).join(",") + ")").join(" ").
 
     *Step 2 -- Target.* #graph-num-vertices(pit_mis.target.instance) triangle vertices and #graph-num-edges(pit_mis.target.instance) edges (the middle triangle meets both others); the bound is $n \/ 3 = #pit_mis.target.instance.bound$.
 
@@ -13288,7 +13288,7 @@ These constructions use the checked sparse penalty and extraction contracts abov
 #let ppl2_mis_sol = ppl2_mis.solutions.at(0)
 #reduction-rule("PartitionIntoPathsOfLength2", "DecisionMaximumIndependentSet",
   example: true,
-  example-caption: [The path on 6 vertices],
+  example-caption: [$n = #graph-num-vertices(ppl2_mis.source.instance)$ vertices],
   extra: [
     #pred-commands(
       "pred create --example " + rule-spec(ppl2_mis) + " -o ppl2.json",
@@ -13296,11 +13296,11 @@ These constructions use the checked sparse penalty and extraction contracts abov
       "pred solve bundle.json",
       "pred evaluate ppl2.json --config " + cli-config(ppl2_mis_sol.source_config),
     )
-    *Step 1 -- Source.* The path $0 - 1 - dots - 5$ with $n = #graph-num-vertices(ppl2_mis.source.instance)$ vertices; its admissible triples are ${0,1,2}$, ${1,2,3}$, ${2,3,4}$, ${3,4,5}$.
+    *Step 1 -- Source.* $G$ has $n = #graph-num-vertices(ppl2_mis.source.instance)$ vertices and edge list #ppl2_mis.source.instance.graph.edges.map(e => "(" + e.map(str).join(",") + ")").join(" "); each admissible triple (at least two induced edges) is one target vertex.
 
     *Step 2 -- Target.* #graph-num-vertices(ppl2_mis.target.instance) triple vertices and #graph-num-edges(ppl2_mis.target.instance) edges; the bound is $n \/ 3 = #ppl2_mis.target.instance.bound$.
 
-    *Step 3 -- Witness.* $(#fmt-values(ppl2_mis_sol.target_config))$ selects ${0,1,2}$ and ${3,4,5}$, giving the groups $(#fmt-values(ppl2_mis_sol.source_config))$ #sym.checkmark
+    *Step 3 -- Witness.* $(#fmt-values(ppl2_mis_sol.target_config))$ selects disjoint triples covering $V$, giving the groups $(#fmt-values(ppl2_mis_sol.source_config))$ #sym.checkmark
   ],
 )[
   One vertex per vertex triple of $G$ inducing at least two edges (a path of length 2 or a triangle), adjacent when the triples intersect; the bound is $q = n \/ 3$#footnote[Reduction not independently verified from literature; correctness is checked exhaustively by the implementation tests.]. The target has at most $|E| n$ vertices and $|E| n^3$ edges.
@@ -13318,7 +13318,7 @@ These constructions use the checked sparse penalty and extraction contracts abov
 #let oit_mis_sol = oit_mis.solutions.at(0)
 #reduction-rule("OneInThreeSatisfiability", "DecisionMaximumIndependentSet",
   example: true,
-  example-caption: [Three clauses over four variables],
+  example-caption: [$m = #sat-num-clauses(oit_mis.source.instance)$ clauses, $n = #oit_mis.source.instance.num_vars$ variables],
   extra: [
     #pred-commands(
       "pred create --example " + rule-spec(oit_mis) + " -o oit.json",
@@ -13326,9 +13326,9 @@ These constructions use the checked sparse penalty and extraction contracts abov
       "pred solve bundle.json",
       "pred evaluate oit.json --config " + cli-config(oit_mis_sol.source_config),
     )
-    *Step 1 -- Source.* $n = #oit_mis.source.instance.num_vars$ variables and $m = #sat-num-clauses(oit_mis.source.instance)$ clauses with three distinct variables each.
+    *Step 1 -- Source.* $n = #oit_mis.source.instance.num_vars$ variables and $m = #sat-num-clauses(oit_mis.source.instance)$ clauses.
 
-    *Step 2 -- Target.* Each clause has three exactly-one local assignments, giving #graph-num-vertices(oit_mis.target.instance) vertices and #graph-num-edges(oit_mis.target.instance) edges; the bound is $m = #oit_mis.target.instance.bound$.
+    *Step 2 -- Target.* The exactly-one local assignments give #graph-num-vertices(oit_mis.target.instance) vertices and #graph-num-edges(oit_mis.target.instance) edges; the bound is $m = #oit_mis.target.instance.bound$.
 
     *Step 3 -- Witness.* The assignment $(#fmt-values(oit_mis_sol.source_config))$ selects target vertices #oit_mis_sol.target_config.enumerate().filter(((i, x)) => x).map(((i, x)) => str(i)).join(", "), one per clause #sym.checkmark
   ],
@@ -13348,7 +13348,7 @@ These constructions use the checked sparse penalty and extraction contracts abov
 #let mt_mis_sol = mt_mis.solutions.at(0)
 #reduction-rule("MonochromaticTriangle", "DecisionMaximumIndependentSet",
   example: true,
-  example-caption: [Two triangles sharing an edge],
+  example-caption: [$t = #mt_mis.source.instance.triangles.len()$ triangles],
   extra: [
     #pred-commands(
       "pred create --example " + rule-spec(mt_mis) + " -o mt.json",
@@ -13356,9 +13356,9 @@ These constructions use the checked sparse penalty and extraction contracts abov
       "pred solve bundle.json",
       "pred evaluate mt.json --config " + cli-config(mt_mis_sol.source_config),
     )
-    *Step 1 -- Source.* $G$ has #graph-num-vertices(mt_mis.source.instance) vertices, #graph-num-edges(mt_mis.source.instance) edges and $t = #mt_mis.source.instance.triangles.len()$ triangles sharing the edge ${1, 2}$.
+    *Step 1 -- Source.* $G$ has #graph-num-vertices(mt_mis.source.instance) vertices, #graph-num-edges(mt_mis.source.instance) edges and $t = #mt_mis.source.instance.triangles.len()$ triangles.
 
-    *Step 2 -- Target.* $6 t = #graph-num-vertices(mt_mis.target.instance)$ vertices; $2 dot 15$ clique edges plus $3 dot 3 dot 2$ disagreements on the shared edge give #graph-num-edges(mt_mis.target.instance) edges. The bound is $t = #mt_mis.target.instance.bound$.
+    *Step 2 -- Target.* $6 t = #graph-num-vertices(mt_mis.target.instance)$ vertices; the clique and disagreement edges number #graph-num-edges(mt_mis.target.instance). The bound is $t = #mt_mis.target.instance.bound$.
 
     *Step 3 -- Witness.* The edge colouring $(#fmt-values(mt_mis_sol.source_config))$ selects target vertices #mt_mis_sol.target_config.enumerate().filter(((i, x)) => x).map(((i, x)) => str(i)).join(", "), one colouring per triangle #sym.checkmark
   ],
@@ -13378,7 +13378,7 @@ These constructions use the checked sparse penalty and extraction contracts abov
 #let nmts_mis_sol = nmts_mis.solutions.at(0)
 #reduction-rule("NumericalMatchingWithTargetSums", "DecisionMaximumIndependentSet",
   example: true,
-  example-caption: [$m = 3$ pairs],
+  example-caption: [$m = #nmts_mis.source.instance.sizes_x.len()$ pairs],
   extra: [
     #pred-commands(
       "pred create --example " + rule-spec(nmts_mis) + " -o nmts.json",
@@ -13390,7 +13390,7 @@ These constructions use the checked sparse penalty and extraction contracts abov
 
     *Step 2 -- Target.* The triples $(i, j, k)$ with $x_i + y_j = B_k$ give #graph-num-vertices(nmts_mis.target.instance) vertices and #graph-num-edges(nmts_mis.target.instance) edges; the bound is $m = #nmts_mis.target.instance.bound$.
 
-    *Step 3 -- Witness.* The matching $pi = (#fmt-values(nmts_mis_sol.source_config))$ has sums $1 + 2$, $2 + 3$, $3 + 1$, i.e. targets $3, 5, 4$; it selects target vertices #nmts_mis_sol.target_config.enumerate().filter(((i, x)) => x).map(((i, x)) => str(i)).join(", ") #sym.checkmark
+    *Step 3 -- Witness.* The matching $pi = (#fmt-values(nmts_mis_sol.source_config))$ has pair sums #range(nmts_mis_sol.source_config.len()).map(i => str(nmts_mis.source.instance.sizes_x.at(i) + nmts_mis.source.instance.sizes_y.at(nmts_mis_sol.source_config.at(i)))).join(", "), a permutation of the targets; it selects target vertices #nmts_mis_sol.target_config.enumerate().filter(((i, x)) => x).map(((i, x)) => str(i)).join(", ") #sym.checkmark
   ],
 )[
   One vertex per index triple $(i, j, k)$ with $x_i + y_j = B_k$, adjacent when two triples share an index of the same kind; the bound is $m$#footnote[Reduction not independently verified from literature; correctness is checked exhaustively by the implementation tests.]. Through #link(<thm:Numerical3DimensionalMatching-to-NumericalMatchingWithTargetSums>)[Numerical 3-Dimensional Matching $arrow.r$ NMTS], this also connects 3-dimensional numerical matching to MIS. The target has at most $m^3$ vertices and $3 m^5 \/ 2$ edges.
@@ -19249,7 +19249,7 @@ The following table shows concrete target-variable counts for example instances,
       "pred solve bundle.json",
       "pred evaluate pic.json --config " + cli-config(pic_kc_sol.source_config),
     )
-    *Step 1 -- Source.* $G$ has $n = #graph-num-vertices(pic_kc.source.instance)$ vertices and $|E| = #graph-num-edges(pic_kc.source.instance)$ edges: cliques ${0, 1, 2}$ and ${3, 4}$ joined by ${2, 3}$; the clique bound is $K = #pic_kc.source.instance.num_cliques$.
+    *Step 1 -- Source.* $G$ has $n = #graph-num-vertices(pic_kc.source.instance)$ vertices and $|E| = #graph-num-edges(pic_kc.source.instance)$ edges; the clique bound is $K = #pic_kc.source.instance.num_cliques$.
 
     *Step 2 -- Target.* $overline(G)$ has $#graph-num-vertices(pic_kc.target.instance)$ vertices and $binom(n, 2) - |E| = #graph-num-edges(pic_kc.target.instance)$ edges, with $#pic_kc.target.instance.num_colors$ colours.
 

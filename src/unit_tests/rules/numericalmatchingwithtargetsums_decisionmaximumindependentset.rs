@@ -1,10 +1,11 @@
 use super::*;
 use crate::rules::test_helpers::{
     assert_feasibility_equivalence, assert_parameter_predictions,
-    assert_satisfaction_round_trip_from_satisfaction_target,
+    assert_satisfaction_round_trip_from_satisfaction_target, maximum_independent_set_by_ilp,
 };
 use crate::solvers::BruteForce;
 use crate::topology::Graph;
+use crate::traits::Problem;
 
 fn reduce(source: &NumericalMatchingWithTargetSums) -> ReductionNMTSToDecisionMIS {
     ReduceTo::<DecisionMis>::reduce_to(source).unwrap()
@@ -53,10 +54,24 @@ fn test_numericalmatchingwithtargetsums_to_decisionmaximumindependentset_exhaust
     let mut check = |source: NumericalMatchingWithTargetSums| {
         let reduction = reduce(&source);
         assert_parameter_predictions(&source, &reduction);
-        if reduction.target_problem().inner().graph().num_vertices() > 11 {
-            return;
-        }
-        if assert_feasibility_equivalence(&source, &reduction) {
+        // Dense conflict graphs are decided by ILP instead of target brute force.
+        let feasible_source = if reduction.target_problem().inner().graph().num_vertices() > 11 {
+            let independent =
+                maximum_independent_set_by_ilp(reduction.target_problem().inner().graph());
+            let certifies = reduction.target_problem().evaluate(&independent).unwrap().0;
+            assert_eq!(
+                certifies,
+                BruteForce::new().solve(&source).unwrap().is_some()
+            );
+            if certifies {
+                let matching = reduction.extract_solution(&independent).unwrap();
+                assert!(source.evaluate(&matching).unwrap().0);
+            }
+            certifies
+        } else {
+            assert_feasibility_equivalence(&source, &reduction)
+        };
+        if feasible_source {
             feasible += 1;
         } else {
             infeasible += 1;
